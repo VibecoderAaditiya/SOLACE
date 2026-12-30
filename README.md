@@ -8,12 +8,11 @@ SOLACE blends daily reflection, guided breathing, and mood analytics into a peac
 
 ## ✨ Features
 
-- **Daily Journaling**: Express your thoughts with guided prompts, rich text reflection, and quick journal logs.
-- **Guided Breathing & Exercises**: Interactive visual breathing timers (4-7-8 technique, organic breath circle, and sensory grounding).
-- **Mood Tracking & Analytics**: Log your daily emotional states and visualize trends over time.
-- **Ambient Soundscapes**: Soothing background audio and subtle haptic feedback designed to ease stress.
-- **Daily Habits & Prompts**: Track mindfulness habits, daily intentions, and thoughtful prompts.
-- **Adaptive Appearance**: Polished UI with smooth fluid animations and support for light and dark appearance.
+- **Journal**: write with daily prompts, tag, search, edit, delete and export. Saved on the device.
+- **Mood check-in**: one tap a day, with streak and 30-day mood charts.
+- **Breathing and grounding**: 4-7-8, box and even breathing, 5-4-3-2-1 senses, press-and-hold.
+- **Sounds**: rain, ocean and singing bowl, generated in code.
+- **Extras**: daily rituals, reminder, Face ID lock, helpline link, and a furry blob mascot.
 
 ---
 
@@ -26,8 +25,8 @@ SOLACE/
 ├── JournalView.swift           # Journaling interface
 ├── Views/                      # Reusable SwiftUI views and dashboard cards
 ├── Models/                     # Data models (e.g., JournalEntry)
-├── Services/                   # Audio (SoundManager) and haptic feedback
-├── Sources/DesignSystem/       # Theme tokens, styles, and modifiers
+├── Services/                   # Generated sounds and haptic feedback
+├── Sources/DesignSystem/       # Prompts and quotes
 └── Assets.xcassets             # App icons, colors, and media assets
 ```
 
@@ -37,9 +36,9 @@ SOLACE/
 
 ### Prerequisites
 
-- **macOS** with **Xcode 14.0+**
-- **iOS 16.0+** (Simulator or physical device)
-- **Swift 5.7+**
+- **macOS** with **a recent Xcode**
+- **iOS 18.0+** (Simulator or physical device)
+- **Swift 5**
 
 ### Running the App
 
@@ -54,7 +53,7 @@ SOLACE/
    open SOLACE.xcodeproj
    ```
 
-3. Select an iOS simulator or connected device running iOS 16.0 or later.
+3. Select an iOS simulator or connected device running iOS 18.0 or later.
 4. Press **⌘ + R** (or click the **Run** button) to build and run.
 
 ---

@@ -1,101 +1,146 @@
 import SwiftUI
 
 struct HomeView: View {
-    @State private var greeting: String = ""
-    var onNavigateToJournal: (() -> Void)? = nil
+    @EnvironmentObject private var store: JournalStore
+    @AppStorage("showMoodPrompt") private var showMoodPrompt = true
+    // "yyyy-MM-dd|water,light": ticks reset when the day changes.
+    @AppStorage("habitsDone") private var habitsDone = ""
+    @State private var writing: Draft?
+
+    private let habits = [
+        (id: "light", title: "Get morning light", icon: "sun.max"),
+        (id: "breathe", title: "Take three slow breaths", icon: "wind"),
+        (id: "win", title: "Notice one small win", icon: "star"),
+        (id: "water", title: "Drink some water", icon: "drop"),
+        (id: "move", title: "Move for ten minutes", icon: "figure.walk")
+    ]
 
     var body: some View {
         NavigationStack {
-            ZStack {
-                Color(uiColor: .systemGroupedBackground)
-                    .ignoresSafeArea()
-
-                ScrollView {
-                    VStack(spacing: 18) {
-                        // Greeting Header
-                        HStack {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(greeting)
-                                    .font(.subheadline)
-                                    .foregroundStyle(.secondary)
-                                Text("How are you feeling?")
-                                    .font(.title2)
-                                    .fontWeight(.bold)
-                                    .foregroundStyle(.primary)
-                            }
-                            Spacer()
-                            // Colorful Leaf Icon Badge
-                            Image(systemName: "leaf.fill")
-                                .font(.title3)
-                                .foregroundStyle(
-                                    LinearGradient(
-                                        colors: [Color(red: 0.35, green: 0.65, blue: 0.45), Color(red: 0.15, green: 0.45, blue: 0.30)],
-                                        startPoint: .topLeading,
-                                        endPoint: .bottomTrailing
-                                    )
-                                )
-                                .padding(12)
-                                .background(
-                                    Circle()
-                                        .fill(Color(red: 0.35, green: 0.65, blue: 0.45).opacity(0.14))
-                                )
-                        }
-                        .padding(.horizontal, 4)
-
-                        // 1. Colorful Mood Tracker
-                        MoodTrackerView()
-
-                        // 2. Daily Micro-Rituals Checklist
-                        DailyHabitsCardView()
-
-                        // 3. Ambient Soundscapes Carousel
-                        AmbientSoundscapesCardView()
-
-                        // 4. Instant Grounding Tactile Pebble
-                        CalmPebbleWidgetView()
-
-                        // 5. Daily Reflection Prompt Card
-                        DailyPromptCardView {
-                            onNavigateToJournal?()
-                        }
-
-                        // 6. Inspirational Wisdom Card
-                        InspirationalQuoteView()
-
-                        // 7. Weekly Mood Analytics Preview
-                        MoodAnalyticsCardView()
-                    }
-                    .padding(16)
-                    .padding(.bottom, 120) // space for tab bar & floating sound player
+            ScrollView {
+                VStack(spacing: 16) {
+                    BlobMascot(mood: store.todaysMood)
+                    moodCard
+                    promptCard
+                    habitCard
+                    Text(Prompt.quoteOfTheDay())
+                        .font(.system(.subheadline, design: .serif))
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                        .padding()
                 }
+                .padding(16)
             }
-            .navigationTitle("SOLACE")
-            .navigationBarTitleDisplayMode(.inline)
+            .background(Color(uiColor: .systemGroupedBackground))
+            .navigationTitle(greeting)
             .toolbar {
-                ToolbarItem(placement: .principal) {
-                    Text("SOLACE")
-                        .font(.system(size: 18, weight: .bold, design: .serif))
-                        .tracking(4)
-                        .foregroundStyle(Color(red: 0.15, green: 0.35, blue: 0.28))
+                NavigationLink {
+                    SettingsView()
+                } label: {
+                    Image(systemName: "gearshape").accessibilityLabel("Settings")
                 }
             }
-        }
-        .onAppear {
-            greeting = timeGreeting()
+            .sheet(item: $writing) { EntryEditor(draft: $0) }
         }
     }
 
-    private func timeGreeting() -> String {
-        let hour = Calendar.current.component(.hour, from: Date())
-        switch hour {
-        case 5..<12:  return "Good morning 🌅"
-        case 12..<17: return "Good afternoon ☀️"
-        case 17..<21: return "Good evening 🌇"
-        default:      return "Good night 🌙"
+    private var moodCard: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("How are you feeling?").font(.headline)
+            HStack(spacing: 0) {
+                ForEach(Mood.allCases, id: \.self) { mood in
+                    let selected = store.todaysMood == mood
+                    Button {
+                        SolaceHaptics.pulse()
+                        withAnimation(.spring) { store.checkIn(mood) }
+                    } label: {
+                        VStack(spacing: 6) {
+                            Image(systemName: mood.icon)
+                                .font(.title3)
+                                .foregroundStyle(selected ? .white : mood.color)
+                                .frame(width: 44, height: 44)
+                                .background(selected ? mood.color : mood.color.opacity(0.12), in: Circle())
+                            Text(mood.title)
+                                .font(.caption2)
+                                .foregroundStyle(selected ? .primary : .secondary)
+                        }
+                        .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                }
+            }
+            if showMoodPrompt, let mood = store.todaysMood {
+                Button(Prompt.forMood(mood)) {
+                    writing = Draft(prompt: Prompt.forMood(mood), mood: mood)
+                }
+                .font(.subheadline)
+            }
+        }
+        .card()
+    }
+
+    private var promptCard: some View {
+        let day = Calendar.current.ordinality(of: .day, in: .era, for: Date()) ?? 0
+        let prompt = Prompt.seedPrompts[day % Prompt.seedPrompts.count]
+        return VStack(alignment: .leading, spacing: 12) {
+            Text("Today's prompt").font(.footnote).foregroundStyle(.secondary)
+            Text(prompt).font(.system(.title3, design: .serif))
+            Button("Write", systemImage: "square.and.pencil") {
+                writing = Draft(prompt: prompt, mood: store.todaysMood)
+            }
+            .buttonStyle(.borderedProminent)
+        }
+        .card()
+    }
+
+    private var habitCard: some View {
+        let today = Date().formatted(.iso8601.year().month().day())
+        let parts = habitsDone.split(separator: "|")
+        let done = parts.count == 2 && parts[0] == today
+            ? Set(parts[1].split(separator: ",").map(String.init)) : []
+
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text("Small rituals").font(.headline)
+                Spacer()
+                Text("\(done.count) of \(habits.count)").font(.footnote).foregroundStyle(.secondary)
+            }
+            ForEach(habits, id: \.id) { habit in
+                let isDone = done.contains(habit.id)
+                Button {
+                    SolaceHaptics.light()
+                    let new = done.symmetricDifference([habit.id])
+                    habitsDone = "\(today)|\(new.joined(separator: ","))"
+                } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: habit.icon).frame(width: 24).foregroundStyle(.tint)
+                        Text(habit.title).foregroundStyle(isDone ? .secondary : .primary)
+                        Spacer()
+                        Image(systemName: isDone ? "checkmark.circle.fill" : "circle")
+                            .font(.title3)
+                            .foregroundStyle(isDone ? AnyShapeStyle(.tint) : AnyShapeStyle(.tertiary))
+                    }
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(isDone ? .isSelected : [])
+            }
+        }
+        .card()
+    }
+
+    private var greeting: String {
+        switch Calendar.current.component(.hour, from: Date()) {
+        case 5..<12: return "Good morning"
+        case 12..<17: return "Good afternoon"
+        case 17..<21: return "Good evening"
+        default: return "Good night"
         }
     }
 }
 
 #Preview {
-    HomeView()
+    HomeView().environmentObject(JournalStore())
 }

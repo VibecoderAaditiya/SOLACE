@@ -1,77 +1,92 @@
 import SwiftUI
+import UserNotifications
 
 struct SettingsView: View {
-    @AppStorage("selectedAppearance") private var selectedAppearance: Int = 0
-    @AppStorage("showMoodPrompt") private var showMoodPrompt: Bool = true
-    @AppStorage("hapticsEnabled") private var hapticsEnabled: Bool = true
+    @AppStorage("selectedAppearance") private var selectedAppearance = 0
+    @AppStorage("showMoodPrompt") private var showMoodPrompt = true
+    @AppStorage("hapticsEnabled") private var hapticsEnabled = true
+    @AppStorage("appLock") private var appLock = false
+    @AppStorage("dailyReminder") private var dailyReminder = false
+    // Seconds after midnight; 20:00 by default.
+    @AppStorage("reminderTime") private var reminderTime = 72_000.0
+    @EnvironmentObject private var store: JournalStore
+    @State private var confirmDelete = false
 
-    private let sageColor = Color(red: 0.15, green: 0.30, blue: 0.25)
+    private var reminderDate: Binding<Date> {
+        Binding {
+            Calendar.current.startOfDay(for: Date()).addingTimeInterval(reminderTime)
+        } set: {
+            let parts = Calendar.current.dateComponents([.hour, .minute], from: $0)
+            reminderTime = Double(parts.hour! * 3600 + parts.minute! * 60)
+        }
+    }
 
     var body: some View {
-        NavigationStack {
-            ZStack {
-                Color(uiColor: .systemGroupedBackground)
-                    .ignoresSafeArea()
-
-                List {
-                    // App Appearance
-                    Section {
-                        VStack(alignment: .leading, spacing: 10) {
-                            Label("Theme", systemImage: "moon.fill")
-                                .font(.subheadline)
-                                .fontWeight(.medium)
-                                .foregroundStyle(.primary)
-                            Picker("", selection: $selectedAppearance) {
-                                Text("System").tag(0)
-                                Text("Light").tag(1)
-                                Text("Dark").tag(2)
-                            }
-                            .pickerStyle(.segmented)
-                        }
-                        .padding(.vertical, 4)
-                    } header: {
-                        Text("Appearance")
-                    }
-
-                    // Wellness Settings
-                    Section("Wellness") {
-                        Toggle(isOn: $showMoodPrompt) {
-                            Label("Mood Prompt", systemImage: "bubble.left.and.text.bubble.right.fill")
-                        }
-                        .tint(sageColor)
-
-                        Toggle(isOn: $hapticsEnabled) {
-                            Label("Haptic Feedback", systemImage: "hand.tap.fill")
-                        }
-                        .tint(sageColor)
-                    }
-
-                    // About
-                    Section("About") {
-                        HStack {
-                            Label("Version", systemImage: "info.circle.fill")
-                            Spacer()
-                            Text("1.0.0")
-                                .foregroundStyle(.secondary)
-                        }
-
-                        HStack {
-                            Label("Made with", systemImage: "heart.fill")
-                                .symbolRenderingMode(.multicolor)
-                            Spacer()
-                            Text("🌿 SOLACE")
-                                .foregroundStyle(.secondary)
-                        }
-                    }
+        List {
+            Section("Appearance") {
+                Picker("Theme", selection: $selectedAppearance) {
+                    Text("System").tag(0)
+                    Text("Light").tag(1)
+                    Text("Dark").tag(2)
                 }
-                .scrollContentBackground(.hidden)
             }
-            .navigationTitle("Settings")
-            .navigationBarTitleDisplayMode(.large)
+
+            Section("Wellness") {
+                Toggle("Daily reminder", isOn: $dailyReminder)
+                if dailyReminder {
+                    DatePicker("Time", selection: reminderDate, displayedComponents: .hourAndMinute)
+                }
+                Toggle("Mood prompts", isOn: $showMoodPrompt)
+                Toggle("Haptics", isOn: $hapticsEnabled)
+            }
+
+            Section("Privacy") {
+                Toggle("Lock with Face ID or passcode", isOn: $appLock)
+                ShareLink("Export journal", item: store.exportText)
+                    .disabled(store.entries.isEmpty)
+                Button("Delete all entries", role: .destructive) { confirmDelete = true }
+                    .disabled(store.entries.isEmpty)
+            }
+
+            Section {
+                Link("Call Tele-MANAS (14416)", destination: URL(string: "tel:14416")!)
+            } header: {
+                Text("Need to talk to someone?")
+            } footer: {
+                Text("Free 24/7 mental health helpline in India. Solace is a journal, not medical care.")
+            }
+        }
+        .navigationTitle("Settings")
+        .confirmationDialog("Delete all entries? This can't be undone.",
+                            isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button("Delete all", role: .destructive) { store.deleteAll() }
+        }
+        .onChange(of: dailyReminder) { schedule() }
+        .onChange(of: reminderTime) { schedule() }
+    }
+
+    private func schedule() {
+        let center = UNUserNotificationCenter.current()
+        center.removePendingNotificationRequests(withIdentifiers: ["daily"])
+        guard dailyReminder else { return }
+        center.requestAuthorization(options: [.alert, .sound]) { granted, _ in
+            guard granted else {
+                DispatchQueue.main.async { dailyReminder = false }
+                return
+            }
+            let content = UNMutableNotificationContent()
+            content.title = "Solace"
+            content.body = "A quiet minute to check in?"
+            content.sound = .default
+            var time = DateComponents()
+            time.hour = Int(reminderTime) / 3600
+            time.minute = Int(reminderTime) % 3600 / 60
+            let trigger = UNCalendarNotificationTrigger(dateMatching: time, repeats: true)
+            center.add(UNNotificationRequest(identifier: "daily", content: content, trigger: trigger))
         }
     }
 }
 
 #Preview {
-    SettingsView()
+    NavigationStack { SettingsView() }.environmentObject(JournalStore())
 }

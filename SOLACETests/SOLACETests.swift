@@ -1,38 +1,25 @@
-//
-//  SOLACETests.swift
-//  SOLACETests
-//
-//  Created by Aaditiya Pratap Singh on 28/08/26.
-//
-
 import XCTest
 @testable import SOLACE
 
 final class SOLACETests: XCTestCase {
+    private let url = FileManager.default.temporaryDirectory.appending(path: "journal-test.json")
 
-    override func setUpWithError() throws {
-        // Put setup code here. This method is called before the invocation of each test method in the class.
+    override func setUp() { try? FileManager.default.removeItem(at: url) }
+
+    func testEntriesSurviveReload() {
+        JournalStore(url: url).save(JournalEntry(text: "hello"))
+        XCTAssertEqual(JournalStore(url: url).entries.map(\.text), ["hello"])
     }
 
-    override func tearDownWithError() throws {
-        // Put teardown code here. This method is called after the invocation of each test method in the class.
+    func testStreakAndOneCheckInPerDay() {
+        let store = JournalStore(url: url)
+        let now = Date()
+        let yesterday = Calendar.current.date(byAdding: .day, value: -1, to: now)!
+        store.checkIn(.sad, on: yesterday)
+        XCTAssertEqual(store.streak(today: now), 1)
+        store.checkIn(.sad, on: now)
+        store.checkIn(.happy, on: now)
+        XCTAssertEqual(store.entries.count, 2)
+        XCTAssertEqual(store.streak(today: now), 2)
     }
-
-    func testExample() throws {
-        // This is an example of a functional test case.
-        // Use XCTAssert and related functions to verify your tests produce the correct results.
-        // Any test you write for XCTest can be annotated as throws and async.
-        // Mark your test throws to produce an unexpected failure when your test encounters an uncaught error.
-        // Mark your test async to allow awaiting for asynchronous code to complete. Check the results with assertions afterwards.
-        // XCTest Documentation
-        // https://developer.apple.com/documentation/xctest
-    }
-
-    func testPerformanceExample() throws {
-        // This is an example of a performance test case.
-        self.measure {
-            // Put the code you want to measure the time of here.
-        }
-    }
-
 }

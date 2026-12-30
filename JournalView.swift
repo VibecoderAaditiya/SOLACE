@@ -1,161 +1,169 @@
 import SwiftUI
 
-// MARK: - Journal Tab View (Full Journal Screen)
+/// What the editor sheet opens with.
+struct Draft: Identifiable {
+    let id = UUID()
+    let opened = Date()
+    var entry: JournalEntry? = nil
+    var prompt = "What's on your mind?"
+    var mood: Mood? = nil
+}
+
 struct JournalTabView: View {
-    @State private var entries: [JournalEntry] = [
-        JournalEntry(
-            id: UUID(),
-            date: Date(),
-            mood: .happy,
-            text: "Today I felt optimistic and peaceful. Took a slow 15-minute walk under the tall pine trees.",
-            tags: ["nature", "peace"]
-        ),
-        JournalEntry(
-            id: UUID(),
-            date: Calendar.current.date(byAdding: .day, value: -1, to: Date()) ?? Date(),
-            mood: .excited,
-            text: "Started the day with 4-7-8 breathing. Felt an immediate clarity of thought and energized focus.",
-            tags: ["focus", "gratitude"]
-        )
-    ]
-    @State private var selectedFilter: String = "all"
+    @EnvironmentObject private var store: JournalStore
+    @State private var search = ""
+    @State private var editing: Draft?
+
+    private var shown: [JournalEntry] {
+        guard !search.isEmpty else { return store.entries }
+        return store.entries.filter {
+            $0.text.localizedCaseInsensitiveContains(search)
+                || $0.tags.contains { $0.localizedCaseInsensitiveContains(search) }
+                || ($0.mood?.title.localizedCaseInsensitiveContains(search) ?? false)
+        }
+    }
 
     var body: some View {
         NavigationStack {
-            ZStack {
-                Color(uiColor: .systemGroupedBackground)
-                    .ignoresSafeArea()
-
-                ScrollView {
-                    VStack(spacing: 18) {
-                        // 1. On This Day / Memory Flashback Card
-                        MemoryFlashbackCard()
-
-                        // 2. Interactive Quick Entry Card
-                        JournalQuickEntryView { text, mood, tags in
-                            let entry = JournalEntry(
-                                id: UUID(),
-                                date: Date(),
-                                mood: mood,
-                                text: text,
-                                tags: tags
-                            )
-                            withAnimation(.spring(response: 0.4, dampingFraction: 0.75)) {
-                                entries.insert(entry, at: 0)
-                            }
-                        }
-
-                        // 3. Past Entries with Filter
-                        if !entries.isEmpty {
-                            VStack(alignment: .leading, spacing: 12) {
-                                HStack {
-                                    Text("Reflections Feed")
-                                        .font(.subheadline)
-                                        .fontWeight(.semibold)
-                                        .foregroundStyle(.secondary)
-                                        .textCase(.uppercase)
-                                        .tracking(1)
-
-                                    Spacer()
-
-                                    Text("\(entries.count) entries")
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                }
-                                .padding(.horizontal, 4)
-
-                                ForEach(entries) { entry in
-                                    JournalLogCardView(entry: entry)
-                                }
-                            }
-                        }
+            List {
+                ForEach(shown) { entry in
+                    Button {
+                        editing = Draft(entry: entry, mood: entry.mood)
+                    } label: {
+                        EntryRow(entry: entry)
                     }
-                    .padding(16)
-                    .padding(.bottom, 120) // space for tab bar
+                    .buttonStyle(.plain)
+                    .swipeActions {
+                        Button("Delete", systemImage: "trash", role: .destructive) { store.delete(entry) }
+                    }
+                }
+            }
+            .overlay {
+                if store.entries.isEmpty {
+                    VStack(spacing: 16) {
+                        BlobMascot(size: 120)
+                        Text("Nothing here yet").font(.headline)
+                        Button("Write your first entry") { editing = Draft() }
+                            .buttonStyle(.borderedProminent)
+                    }
+                } else if shown.isEmpty {
+                    ContentUnavailableView.search(text: search)
                 }
             }
             .navigationTitle("Journal")
-            .navigationBarTitleDisplayMode(.large)
+            .searchable(text: $search)
+            .toolbar {
+                Button("New entry", systemImage: "square.and.pencil") { editing = Draft() }
+            }
+            .sheet(item: $editing) { EntryEditor(draft: $0) }
         }
     }
 }
 
-// MARK: - Memory Flashback ("On This Day") Card
-struct MemoryFlashbackCard: View {
+private struct EntryRow: View {
+    let entry: JournalEntry
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 6) {
-                Image(systemName: "sparkles")
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: entry.mood?.icon ?? "book")
+                .foregroundStyle(entry.mood?.color ?? .sage)
+                .frame(width: 24)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(entry.text.isEmpty ? "Felt \(entry.mood?.title.lowercased() ?? "something")" : entry.text)
+                    .lineLimit(3)
+                Text(entry.date.formatted(date: .abbreviated, time: .shortened)
+                     + entry.tags.map { "  #\($0)" }.joined())
                     .font(.caption)
-                    .foregroundStyle(Color(red: 0.88, green: 0.58, blue: 0.28))
-
-                Text("Memory Flashback")
-                    .font(.caption2.bold())
-                    .foregroundStyle(Color(red: 0.88, green: 0.58, blue: 0.28))
-                    .textCase(.uppercase)
-                    .tracking(1)
-
-                Spacer()
-
-                Text("1 Week Ago")
-                    .font(.caption2)
                     .foregroundStyle(.secondary)
             }
-
-            Text("\"Every breath is a fresh start to come home to yourself.\"")
-                .font(.system(.subheadline, design: .serif))
-                .italic()
-                .foregroundStyle(.primary)
-                .lineSpacing(2)
-
-            HStack {
-                Label("You noted feeling Peaceful", systemImage: "sun.max.fill")
-                    .font(.caption2)
-                    .foregroundStyle(Color(red: 0.35, green: 0.58, blue: 0.45))
-
-                Spacer()
-
-                HStack(spacing: 4) {
-                    Text("#nature")
-                    Text("#calm")
-                }
-                .font(.system(size: 10, weight: .medium))
-                .foregroundStyle(.secondary)
-            }
         }
-        .padding(16)
-        .background(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .fill(
-                    LinearGradient(
-                        colors: [
-                            Color(red: 0.98, green: 0.94, blue: 0.88),
-                            Color(uiColor: .secondarySystemGroupedBackground)
-                        ],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                )
-                .shadow(color: Color.black.opacity(0.03), radius: 8, x: 0, y: 4)
-        )
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
     }
 }
 
-// Custom TextEditor placeholder wrapper
-extension View {
-    func textEditorPlaceholder(_ placeholder: String, text: Binding<String>) -> some View {
-        ZStack(alignment: .topLeading) {
-            if text.wrappedValue.isEmpty {
-                Text(placeholder)
-                    .foregroundStyle(.tertiary)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 20)
+struct EntryEditor: View {
+    let draft: Draft
+    @EnvironmentObject private var store: JournalStore
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var text: String
+    @State private var mood: Mood?
+    @State private var tags: Set<String>
+    @FocusState private var focused: Bool
+
+    private let allTags = ["gratitude", "peace", "nature", "focus", "sleep", "healing"]
+
+    init(draft: Draft) {
+        self.draft = draft
+        _text = State(initialValue: draft.entry?.text ?? "")
+        _mood = State(initialValue: draft.mood)
+        _tags = State(initialValue: Set(draft.entry?.tags ?? []))
+    }
+
+    private var trimmed: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var changed: Bool {
+        text != (draft.entry?.text ?? "") || mood != draft.mood || tags != Set(draft.entry?.tags ?? [])
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                TextField(draft.prompt, text: $text, axis: .vertical)
+                    .lineLimit(8...)
+                    .focused($focused)
+                Picker("Mood", selection: $mood) {
+                    Text("None").tag(Mood?.none)
+                    ForEach(Mood.allCases, id: \.self) { Text($0.title).tag(Mood?.some($0)) }
+                }
+                Section("Tags") {
+                    ForEach(allTags, id: \.self) { tag in
+                        Button {
+                            tags.formSymmetricDifference([tag])
+                        } label: {
+                            HStack {
+                                Text(tag).foregroundStyle(.primary)
+                                Spacer()
+                                if tags.contains(tag) { Image(systemName: "checkmark") }
+                            }
+                        }
+                    }
+                }
             }
-            self
+            .navigationTitle(draft.entry == nil ? "New Entry" : "Edit Entry")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") {
+                        save()
+                        SolaceHaptics.success()
+                        dismiss()
+                    }
+                    .disabled(trimmed.isEmpty)
+                }
+            }
+            // A swipe must not throw away writing.
+            .interactiveDismissDisabled(changed)
+            .onAppear { focused = draft.entry == nil }
+            // Saved on leaving the app, so a lock or a killed app cannot lose it.
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .background && changed && !trimmed.isEmpty { save() }
+            }
+            .privacyCover()
         }
+    }
+
+    private func save() {
+        // draft.id is stable, so saving twice replaces instead of duplicating.
+        store.save(JournalEntry(id: draft.entry?.id ?? draft.id,
+                                date: draft.entry?.date ?? draft.opened,
+                                mood: mood, text: trimmed, tags: tags.sorted()))
     }
 }
 
 #Preview {
-    JournalTabView()
+    JournalTabView().environmentObject(JournalStore())
 }

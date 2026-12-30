@@ -1,129 +1,84 @@
-//
-//  SoundManager.swift
-//  SOLACE
-//
-//  Created by Aaditiya Pratap Singh on 01/09/26.
-//
-
 import AVFoundation
-import SwiftUI
 import Combine
 
-struct SoundManager {
-    static var dropPlayer: AVAudioPlayer?
-    static var whooshPlayer: AVAudioPlayer?
-
-    static func playSound(named fileName: String, volume: Float = 0.5) {
-        // Ensure audio plays properly even if the device silent switch is enabled
-        do {
-            try AVAudioSession.sharedInstance().setCategory(.ambient, mode: .default)
-            try AVAudioSession.sharedInstance().setActive(true)
-        } catch {
-            print("Audio session setup error: \(error)")
-        }
-
-        // Locate sound file in main app bundle
-        guard let url = Bundle.main.url(forResource: fileName, withExtension: nil) else {
-            // Fails gracefully if audio files are not yet added to Xcode
-            print("Sound file '\(fileName)' not found in app bundle.")
-            return
-        }
-
-        do {
-            let player = try AVAudioPlayer(contentsOf: url)
-            player.volume = volume
-            player.prepareToPlay()
-
-            if fileName.contains("drop") {
-                dropPlayer = player
-                dropPlayer?.play()
-            } else {
-                whooshPlayer = player
-                whooshPlayer?.play()
-            }
-        } catch {
-            print("Failed to play sound: \(error)")
-        }
-    }
+struct AmbientTrack: Identifiable, Equatable {
+    let id: String
+    let title: String
+    let subtitle: String
+    let icon: String
 }
 
-// MARK: - Ambient Soundscapes Service
-public struct AmbientTrack: Identifiable, Equatable {
-    public let id: String
-    public let title: String
-    public let subtitle: String
-    public let emoji: String
-    public let colors: [Color]
-    public let icon: String
-}
+/// Ambient sounds generated in code, so there are no audio files to ship.
+final class AmbientSoundManager: ObservableObject {
+    static let shared = AmbientSoundManager()
 
-public class AmbientSoundManager: ObservableObject {
-    public static let shared = AmbientSoundManager()
-
-    @Published public var currentTrack: AmbientTrack? = nil
-    @Published public var isPlaying: Bool = false
-
-    public static let availableTracks: [AmbientTrack] = [
-        AmbientTrack(
-            id: "rain",
-            title: "Soft Rain",
-            subtitle: "Peaceful Drizzle",
-            emoji: "🌧️",
-            colors: [Color(red: 0.32, green: 0.52, blue: 0.68), Color(red: 0.18, green: 0.32, blue: 0.48)],
-            icon: "cloud.rain.fill"
-        ),
-        AmbientTrack(
-            id: "forest",
-            title: "Pine Forest",
-            subtitle: "Canopy & Birds",
-            emoji: "🌲",
-            colors: [Color(red: 0.28, green: 0.58, blue: 0.42), Color(red: 0.14, green: 0.34, blue: 0.24)],
-            icon: "tree.fill"
-        ),
-        AmbientTrack(
-            id: "ocean",
-            title: "Ocean Waves",
-            subtitle: "Tidal Rhythms",
-            emoji: "🌊",
-            colors: [Color(red: 0.22, green: 0.62, blue: 0.72), Color(red: 0.12, green: 0.38, blue: 0.52)],
-            icon: "water.waves"
-        ),
-        AmbientTrack(
-            id: "bowl",
-            title: "Singing Bowl",
-            subtitle: "432Hz Calm",
-            emoji: "🔔",
-            colors: [Color(red: 0.88, green: 0.68, blue: 0.38), Color(red: 0.68, green: 0.44, blue: 0.18)],
-            icon: "bell.fill"
-        )
+    static let availableTracks = [
+        AmbientTrack(id: "rain", title: "Soft Rain", subtitle: "Gentle hiss", icon: "cloud.rain"),
+        AmbientTrack(id: "ocean", title: "Ocean Waves", subtitle: "Slow swells", icon: "water.waves"),
+        AmbientTrack(id: "bowl", title: "Singing Bowl", subtitle: "Soft 432 Hz tone", icon: "bell")
     ]
 
-    public func toggleTrack(_ track: AmbientTrack) {
-        if currentTrack?.id == track.id {
-            if isPlaying {
-                pause()
-            } else {
-                play(track)
-            }
-        } else {
-            play(track)
-        }
+    @Published private(set) var currentTrack: AmbientTrack?
+    private var engine: AVAudioEngine?
+
+    func toggle(_ track: AmbientTrack) {
+        let wasPlaying = currentTrack == track
+        stop()
+        if !wasPlaying { play(track) }
     }
 
-    public func play(_ track: AmbientTrack) {
-        currentTrack = track
-        isPlaying = true
-        SolaceHaptics.pulse()
-    }
-
-    public func pause() {
-        isPlaying = false
-        SolaceHaptics.pulse()
-    }
-
-    public func stop() {
-        isPlaying = false
+    func stop() {
+        engine?.stop()
+        engine = nil
         currentTrack = nil
-        SolaceHaptics.pulse()
+    }
+
+    private func play(_ track: AmbientTrack) {
+        let sampleRate = 44_100.0
+        guard let format = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 1) else { return }
+
+        var time = 0.0
+        var low: Float = 0
+        let id = track.id
+        let source = AVAudioSourceNode(format: format) { _, _, frames, buffers in
+            let output = UnsafeMutableAudioBufferListPointer(buffers)
+            for frame in 0..<Int(frames) {
+                time += 1 / sampleRate
+                let noise = Float.random(in: -1...1)
+                let value: Float
+                switch id {
+                case "rain":
+                    low += 0.25 * (noise - low)
+                    value = low * 0.25
+                case "ocean":
+                    low += 0.02 * (noise - low)
+                    let swell = Float(0.55 + 0.45 * sin(2 * .pi * time / 9))
+                    value = low * swell * 1.6
+                default:
+                    let tone = sin(2 * .pi * 432 * time) + 0.3 * sin(2 * .pi * 1188 * time)
+                    let strike = exp(-time.truncatingRemainder(dividingBy: 8) / 3)
+                    // Short ramp so each new strike does not click.
+                    let attack = min(1, time.truncatingRemainder(dividingBy: 8) * 50)
+                    value = Float(tone * strike * attack) * 0.18
+                }
+                for buffer in output {
+                    buffer.mData?.assumingMemoryBound(to: Float.self)[frame] = value
+                }
+            }
+            return noErr
+        }
+
+        let engine = AVAudioEngine()
+        engine.attach(source)
+        engine.connect(source, to: engine.mainMixerNode, format: format)
+        do {
+            try AVAudioSession.sharedInstance().setCategory(.playback, options: .mixWithOthers)
+            try AVAudioSession.sharedInstance().setActive(true)
+            try engine.start()
+            self.engine = engine
+            currentTrack = track
+        } catch {
+            print("Could not start sound: \(error)")
+        }
     }
 }

@@ -1,385 +1,192 @@
 import SwiftUI
 
-// MARK: - Breathing Pattern Model
-struct BreathingPattern: Identifiable, Equatable {
+struct BreathingPattern: Identifiable, Hashable {
     let id: String
     let name: String
-    let rhythm: String
     let benefit: String
-    let colors: [Color]
-    let icon: String
+    let phases: [Phase]
+
+    struct Phase: Hashable {
+        let label: String
+        let seconds: Int
+        let scale: CGFloat
+    }
+
+    static let all = [
+        BreathingPattern(id: "478", name: "4-7-8 Relax", benefit: "Wind down before sleep", phases: [
+            Phase(label: "Inhale", seconds: 4, scale: 1.25),
+            Phase(label: "Hold", seconds: 7, scale: 1.25),
+            Phase(label: "Exhale", seconds: 8, scale: 0.8)]),
+        BreathingPattern(id: "box", name: "Box Breathing", benefit: "Steady your focus", phases: [
+            Phase(label: "Inhale", seconds: 4, scale: 1.25),
+            Phase(label: "Hold", seconds: 4, scale: 1.25),
+            Phase(label: "Exhale", seconds: 4, scale: 0.8),
+            Phase(label: "Hold", seconds: 4, scale: 0.8)]),
+        BreathingPattern(id: "calm", name: "Even Breathing", benefit: "A simple reset", phases: [
+            Phase(label: "Inhale", seconds: 5, scale: 1.25),
+            Phase(label: "Exhale", seconds: 5, scale: 0.8)])
+    ]
 }
 
-// MARK: - Breathe Tab View
 struct BreatheTabView: View {
-    @State private var showingBreathingExercise = false
-    @State private var selectedPatternIndex = 0
-    @State private var selectedDuration = 3 // minutes
-
-    private let patterns: [BreathingPattern] = [
-        BreathingPattern(
-            id: "478",
-            name: "4-7-8 Relax",
-            rhythm: "Inhale 4s · Hold 7s · Exhale 8s",
-            benefit: "Deep nervous system calm & sleep",
-            colors: [Color(red: 0.20, green: 0.42, blue: 0.58), Color(red: 0.12, green: 0.24, blue: 0.38)],
-            icon: "moon.stars.fill"
-        ),
-        BreathingPattern(
-            id: "box",
-            name: "Box Breathing",
-            rhythm: "Inhale 4s · Hold 4s · Exhale 4s · Hold 4s",
-            benefit: "Focus, steady nerves & mental reset",
-            colors: [Color(red: 0.22, green: 0.52, blue: 0.42), Color(red: 0.10, green: 0.32, blue: 0.26)],
-            icon: "square.fill"
-        ),
-        BreathingPattern(
-            id: "awake",
-            name: "Awake & Energize",
-            rhythm: "Inhale 2s · Hold 1s · Exhale 2s · Hold 1s",
-            benefit: "Oxygenate brain & lift morning energy",
-            colors: [Color(red: 0.88, green: 0.50, blue: 0.32), Color(red: 0.72, green: 0.30, blue: 0.20)],
-            icon: "sun.max.fill"
-        )
-    ]
-
-    private let durations = [1, 3, 5, 10]
+    @ObservedObject private var sound = AmbientSoundManager.shared
+    @State private var minutes = 3
+    @State private var active: BreathingPattern?
 
     var body: some View {
         NavigationStack {
-            ZStack {
-                Color(uiColor: .systemGroupedBackground)
-                    .ignoresSafeArea()
-
-                ScrollView {
-                    VStack(spacing: 18) {
-                        // 1. Dual Metric Cards Row
-                        HStack(spacing: 12) {
-                            // Mindful Minutes Card
-                            HStack(spacing: 12) {
-                                ZStack {
-                                    Circle()
-                                        .fill(Color(red: 0.22, green: 0.52, blue: 0.65).opacity(0.15))
-                                        .frame(width: 42, height: 42)
-                                    Image(systemName: "timer")
-                                        .font(.headline)
-                                        .foregroundStyle(Color(red: 0.22, green: 0.52, blue: 0.65))
-                                }
-
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text("Today's Breath")
-                                        .font(.caption2.bold())
-                                        .foregroundStyle(.secondary)
-                                        .textCase(.uppercase)
-                                    HStack(alignment: .firstTextBaseline, spacing: 2) {
-                                        Text("8")
-                                            .font(.title3.bold())
-                                            .foregroundStyle(.primary)
-                                        Text("mins")
-                                            .font(.caption)
-                                            .foregroundStyle(.secondary)
-                                    }
-                                }
-                            }
-                            .padding(14)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(
-                                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                                    .fill(Color(uiColor: .secondarySystemGroupedBackground))
-                                    .shadow(color: Color.black.opacity(0.03), radius: 8, x: 0, y: 4)
-                            )
-
-                            // Cycles Completed Card
-                            HStack(spacing: 12) {
-                                ZStack {
-                                    Circle()
-                                        .fill(Color(red: 0.88, green: 0.52, blue: 0.32).opacity(0.15))
-                                        .frame(width: 42, height: 42)
-                                    Image(systemName: "lungs.fill")
-                                        .font(.headline)
-                                        .foregroundStyle(Color(red: 0.88, green: 0.52, blue: 0.32))
-                                }
-
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text("Cycles")
-                                        .font(.caption2.bold())
-                                        .foregroundStyle(.secondary)
-                                        .textCase(.uppercase)
-                                    HStack(alignment: .firstTextBaseline, spacing: 2) {
-                                        Text("24")
-                                            .font(.title3.bold())
-                                            .foregroundStyle(.primary)
-                                        Text("breaths")
-                                            .font(.caption)
-                                            .foregroundStyle(.secondary)
-                                    }
-                                }
-                            }
-                            .padding(14)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(
-                                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                                    .fill(Color(uiColor: .secondarySystemGroupedBackground))
-                                    .shadow(color: Color.black.opacity(0.03), radius: 8, x: 0, y: 4)
-                            )
-                        }
-
-                        // 2. Pattern Picker Tabs
-                        VStack(alignment: .leading, spacing: 10) {
-                            Text("Select Pattern")
-                                .font(.subheadline)
-                                .fontWeight(.semibold)
-                                .foregroundStyle(.secondary)
-                                .textCase(.uppercase)
-                                .tracking(1)
-
-                            HStack(spacing: 8) {
-                                ForEach(Array(patterns.enumerated()), id: \.offset) { index, pattern in
-                                    let isSelected = selectedPatternIndex == index
-
-                                    Button {
-                                        withAnimation(.spring(response: 0.35, dampingFraction: 0.7)) {
-                                            selectedPatternIndex = index
-                                        }
-                                        SolaceHaptics.pulse()
-                                    } label: {
-                                        Text(pattern.name)
-                                            .font(.caption.bold())
-                                            .foregroundStyle(isSelected ? .white : .primary)
-                                            .padding(.horizontal, 12)
-                                            .padding(.vertical, 8)
-                                            .frame(maxWidth: .infinity)
-                                            .background(
-                                                Capsule()
-                                                    .fill(
-                                                        isSelected ?
-                                                        LinearGradient(
-                                                            colors: pattern.colors,
-                                                            startPoint: .topLeading,
-                                                            endPoint: .bottomTrailing
-                                                        ) :
-                                                        LinearGradient(
-                                                            colors: [Color.primary.opacity(0.06), Color.primary.opacity(0.06)],
-                                                            startPoint: .topLeading,
-                                                            endPoint: .bottomTrailing
-                                                        )
-                                                    )
-                                            )
-                                    }
-                                    .buttonStyle(.plain)
-                                }
-                            }
-                        }
-                        .padding(.horizontal, 4)
-
-                        // 3. Hero Interactive Breathing Card
-                        let activePattern = patterns[selectedPatternIndex]
-
+            List {
+                Section {
+                    Picker("Length", selection: $minutes) {
+                        ForEach([1, 3, 5, 10], id: \.self) { Text("\($0) min").tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    ForEach(BreathingPattern.all) { pattern in
                         Button {
-                            showingBreathingExercise = true
-                            SolaceHaptics.success()
+                            active = pattern
                         } label: {
-                            ZStack {
-                                RoundedRectangle(cornerRadius: 28, style: .continuous)
-                                    .fill(
-                                        LinearGradient(
-                                            colors: activePattern.colors,
-                                            startPoint: .topLeading,
-                                            endPoint: .bottomTrailing
-                                        )
-                                    )
-                                    .shadow(color: activePattern.colors.first?.opacity(0.35) ?? .clear, radius: 14, x: 0, y: 8)
-
-                                // Ambient geometric circles
-                                Circle()
-                                    .fill(Color.white.opacity(0.07))
-                                    .frame(width: 160, height: 160)
-                                    .offset(x: 100, y: -50)
-
-                                Circle()
-                                    .fill(Color.white.opacity(0.05))
-                                    .frame(width: 120, height: 120)
-                                    .offset(x: -90, y: 60)
-
-                                VStack(spacing: 12) {
-                                    Image(systemName: activePattern.icon)
-                                        .font(.system(size: 38, weight: .light))
-                                        .foregroundStyle(.white.opacity(0.95))
-
-                                    Text(activePattern.name)
-                                        .font(.title2.bold())
-                                        .foregroundStyle(.white)
-
-                                    Text(activePattern.rhythm)
-                                        .font(.footnote)
-                                        .fontWeight(.medium)
-                                        .foregroundStyle(.white.opacity(0.85))
-
-                                    Text(activePattern.benefit)
-                                        .font(.caption2)
-                                        .foregroundStyle(.white.opacity(0.70))
-                                        .multilineTextAlignment(.center)
-                                        .padding(.horizontal, 20)
-
-                                    HStack(spacing: 8) {
-                                        Image(systemName: "play.circle.fill")
-                                            .font(.headline)
-                                        Text("Start \(selectedDuration)m Session")
-                                            .font(.headline)
-                                            .fontWeight(.semibold)
-                                    }
-                                    .foregroundStyle(activePattern.colors.first ?? .teal)
-                                    .padding(.horizontal, 24)
-                                    .padding(.vertical, 11)
-                                    .background(Capsule().fill(.white))
-                                    .padding(.top, 6)
-                                }
-                                .padding(24)
-                            }
-                        }
-                        .buttonStyle(.interactiveCard)
-                        .frame(height: 250)
-
-                        // 4. Session Duration Picker
-                        HStack(spacing: 8) {
-                            Text("Duration:")
-                                .font(.caption.bold())
-                                .foregroundStyle(.secondary)
-                                .padding(.leading, 4)
-
-                            Spacer()
-
-                            ForEach(durations, id: \.self) { duration in
-                                let isSelected = selectedDuration == duration
-
-                                Button {
-                                    withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
-                                        selectedDuration = duration
-                                    }
-                                    SolaceHaptics.pulse()
-                                } label: {
-                                    Text("\(duration) min")
-                                        .font(.caption.bold())
-                                        .foregroundStyle(isSelected ? .white : .secondary)
-                                        .padding(.horizontal, 12)
-                                        .padding(.vertical, 6)
-                                        .background(
-                                            Capsule()
-                                                .fill(isSelected ? activePattern.colors.first ?? .teal : Color.primary.opacity(0.06))
-                                        )
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
-                        .padding(.horizontal, 6)
-
-                        // 5. Rich Library of Mindful Practices
-                        VStack(alignment: .leading, spacing: 12) {
-                            Text("Mindfulness Library")
-                                .font(.subheadline)
-                                .fontWeight(.semibold)
-                                .foregroundStyle(.secondary)
-                                .textCase(.uppercase)
-                                .tracking(1)
-                                .padding(.horizontal, 4)
-
-                            ExerciseCard(
-                                title: "5-4-3-2-1 Grounding",
-                                subtitle: "Anchor your focus with senses",
-                                icon: "eye.fill",
-                                color: Color(red: 0.28, green: 0.58, blue: 0.85),
-                                duration: "5 min"
-                            )
-
-                            ExerciseCard(
-                                title: "Full Body Tension Scan",
-                                subtitle: "Progressive muscle release",
-                                icon: "figure.mind.and.body",
-                                color: Color(red: 0.65, green: 0.45, blue: 0.85),
-                                duration: "8 min"
-                            )
-
-                            ExerciseCard(
-                                title: "Resonance Coherence",
-                                subtitle: "Balance heart & vagus nerve",
-                                icon: "waveform.path.ecg",
-                                color: Color(red: 0.88, green: 0.45, blue: 0.40),
-                                duration: "6 min"
-                            )
-
-                            ExerciseCard(
-                                title: "Walking Breath Meditation",
-                                subtitle: "Mindful steps with breathing",
-                                icon: "figure.walk",
-                                color: Color(red: 0.32, green: 0.68, blue: 0.48),
-                                duration: "10 min"
-                            )
+                            row(pattern.name, pattern.benefit, "play.circle.fill")
                         }
                     }
-                    .padding(16)
-                    .padding(.bottom, 120) // room for tab bar
+                } header: {
+                    Text("Breathing")
+                }
+
+                Section("Grounding") {
+                    NavigationLink("5-4-3-2-1 senses") { GroundingView() }
+                    NavigationLink("Hold your blob") { HoldBlobView() }
+                }
+
+                Section("Sounds") {
+                    ForEach(AmbientSoundManager.availableTracks) { track in
+                        let playing = sound.currentTrack == track
+                        Button {
+                            sound.toggle(track)
+                        } label: {
+                            row(track.title, track.subtitle, playing ? "stop.fill" : track.icon)
+                        }
+                        .accessibilityAddTraits(playing ? .isSelected : [])
+                    }
                 }
             }
             .navigationTitle("Breathe")
-            .navigationBarTitleDisplayMode(.large)
-            .sheet(isPresented: $showingBreathingExercise) {
-                BreathingExerciseView()
+            .fullScreenCover(item: $active) { BreathingSessionView(pattern: $0, minutes: minutes) }
+        }
+    }
+
+    private func row(_ title: String, _ subtitle: String, _ icon: String) -> some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).foregroundStyle(Color.primary)
+                Text(subtitle).font(.caption).foregroundStyle(Color.secondary)
             }
+            Spacer()
+            Image(systemName: icon).font(.title3)
         }
     }
 }
 
-// MARK: - Colorful Exercise Card
-struct ExerciseCard: View {
-    let title: String
-    let subtitle: String
-    let icon: String
-    var color: Color = Color(red: 0.15, green: 0.30, blue: 0.25)
-    var duration: String = ""
+struct BreathingSessionView: View {
+    let pattern: BreathingPattern
+    let minutes: Int
+    @Environment(\.dismiss) private var dismiss
+    @State private var label = "Get ready"
+    @State private var scale: CGFloat = 0.8
+    @State private var finished = false
 
     var body: some View {
-        HStack(spacing: 14) {
-            ZStack {
-                Circle()
-                    .fill(color.opacity(0.14))
-                    .frame(width: 48, height: 48)
-
-                Image(systemName: icon)
-                    .font(.title3)
-                    .foregroundStyle(color)
+        VStack(spacing: 48) {
+            HStack {
+                Spacer()
+                Button("Done") { dismiss() }
             }
-
-            VStack(alignment: .leading, spacing: 3) {
-                Text(title)
-                    .font(.subheadline.bold())
-                    .foregroundStyle(.primary)
-                Text(subtitle)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-
             Spacer()
+            BlobMascot(size: 190, eyesClosed: !finished && label != "Get ready")
+                .scaleEffect(scale)
+            Text(label)
+                .font(.system(.title, design: .serif))
+                .contentTransition(.opacity)
+            Spacer()
+            Text(pattern.name).font(.footnote).foregroundStyle(.secondary)
+        }
+        .padding(24)
+        // .task is cancelled on dismiss, so no timer can outlive the screen.
+        .task { await run() }
+        .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
+        .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
+    }
 
-            VStack(alignment: .trailing, spacing: 4) {
-                if !duration.isEmpty {
-                    Text(duration)
-                        .font(.caption2.bold())
-                        .foregroundStyle(color)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 3)
-                        .background(Capsule().fill(color.opacity(0.12)))
+    private func run() async {
+        do {
+            try await Task.sleep(for: .seconds(1.5))
+            let end = Date().addingTimeInterval(Double(minutes * 60))
+            while Date() < end {
+                for phase in pattern.phases {
+                    label = phase.label
+                    SolaceHaptics.gentleTouch()
+                    withAnimation(.easeInOut(duration: Double(phase.seconds))) { scale = phase.scale }
+                    try await Task.sleep(for: .seconds(phase.seconds))
                 }
-                Image(systemName: "chevron.right")
-                    .font(.caption2.bold())
-                    .foregroundStyle(.tertiary)
+            }
+            label = "Well done"
+            finished = true
+            withAnimation { scale = 1 }
+            SolaceHaptics.success()
+        } catch {}
+    }
+}
+
+struct GroundingView: View {
+    @State private var step = 0
+    private let steps = [
+        "Name 5 things you can see",
+        "Name 4 things you can touch",
+        "Name 3 things you can hear",
+        "Name 2 things you can smell",
+        "Name 1 thing you can taste"
+    ]
+
+    var body: some View {
+        VStack(spacing: 32) {
+            Spacer()
+            BlobMascot()
+            Text(step < steps.count ? steps[step] : "You're here. Nicely done.")
+                .font(.system(.title2, design: .serif))
+                .multilineTextAlignment(.center)
+            Spacer()
+            Button(step < steps.count ? "Next" : "Start again") {
+                SolaceHaptics.pulse()
+                withAnimation { step = step < steps.count ? step + 1 : 0 }
+            }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.large)
+        }
+        .padding(32)
+        .navigationTitle("Grounding")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+struct HoldBlobView: View {
+    @GestureState private var holding = false
+
+    var body: some View {
+        VStack(spacing: 32) {
+            BlobMascot(size: 220, eyesClosed: holding)
+                .scaleEffect(holding ? 0.92 : 1)
+                .animation(.spring, value: holding)
+                .gesture(DragGesture(minimumDistance: 0).updating($holding) { _, state, _ in state = true })
+            Text(holding ? "Breathe slowly. You're okay." : "Press and hold")
+                .foregroundStyle(.secondary)
+        }
+        .navigationTitle("Hold")
+        .navigationBarTitleDisplayMode(.inline)
+        .task(id: holding) {
+            while holding && !Task.isCancelled {
+                SolaceHaptics.heartbeat()
+                try? await Task.sleep(for: .seconds(1))
             }
         }
-        .padding(16)
-        .background(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .fill(Color(uiColor: .secondarySystemGroupedBackground))
-                .shadow(color: Color.black.opacity(0.03), radius: 8, x: 0, y: 4)
-        )
     }
 }
 
