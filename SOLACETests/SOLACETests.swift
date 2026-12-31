@@ -30,4 +30,16 @@ final class SOLACETests: XCTestCase {
         XCTAssertEqual(Attention.first(Vitals(), hasMood: false, hour: 20), .mood)
         XCTAssertEqual(Attention.first(Vitals(restingHeart: 110), hasMood: true, hour: 9), .heart)
     }
+
+    func testOverlappingSleepCountsOnce() {
+        let t = Date(timeIntervalSince1970: 0)
+        let night = [DateInterval(start: t, duration: 3600), DateInterval(start: t.addingTimeInterval(1800), duration: 3600),
+                     DateInterval(start: t.addingTimeInterval(7200), duration: 600)]
+        XCTAssertEqual(SleepSummary.covered(night), 6000)
+    }
+
+    func testCrisisWordsAreCaught() {
+        XCTAssertTrue(Friend.soundsLikeCrisis("Some days I want to die"))
+        XCTAssertFalse(Friend.soundsLikeCrisis("This exam is killing me"))
+    }
 }

@@ -1,184 +1,218 @@
 import SwiftUI
 
-/// A soft ball of fur: a solid body with many short, curled hairs.
-struct FurBall: View {
+/// Body, arms and feet drawn as one soft gooey shape.
+private struct Silhouette: View, Animatable {
+    var leftArm: Double
+    var rightArm: Double
+    var leftLift: Double
+    var rightLift: Double
     let size: CGFloat
+    let stretchLeft: Bool
+    let stretchRight: Bool
+
+    var animatableData: AnimatablePair<AnimatablePair<Double, Double>, AnimatablePair<Double, Double>> {
+        get { .init(.init(leftArm, rightArm), .init(leftLift, rightLift)) }
+        set {
+            leftArm = newValue.first.first
+            rightArm = newValue.first.second
+            leftLift = newValue.second.first
+            rightLift = newValue.second.second
+        }
+    }
 
     var body: some View {
         Canvas { context, canvas in
-            let center = CGPoint(x: canvas.width / 2, y: canvas.height / 2)
-            let rx = size * 0.465, ry = size * 0.41
-
-            // Repeatable "random", so the fur does not jitter between redraws.
-            func noise(_ i: Int, _ k: Int) -> CGFloat {
-                let v = sin(Double(i) * 12.9898 + Double(k) * 78.233) * 43758.5453
-                return CGFloat(v - v.rounded(.down))
-            }
-            func point(_ angle: CGFloat, _ scale: CGFloat) -> CGPoint {
-                CGPoint(x: center.x + cos(angle) * rx * scale, y: center.y + sin(angle) * ry * scale)
-            }
-            func hair(_ base: CGPoint, _ angle: CGFloat, _ length: CGFloat, _ width: CGFloat,
-                      _ curl: CGFloat, _ color: Color) {
-                let mid = CGPoint(x: base.x + cos(angle) * length * 0.6, y: base.y + sin(angle) * length * 0.6)
-                // The extra y makes the tips droop a little.
-                let tip = CGPoint(x: mid.x + cos(angle + curl) * length * 0.55,
-                                  y: mid.y + sin(angle + curl) * length * 0.55 + length * 0.18)
-                let dx = -sin(angle) * width / 2, dy = cos(angle) * width / 2
-                var path = Path()
-                path.move(to: CGPoint(x: base.x + dx, y: base.y + dy))
-                path.addQuadCurve(to: tip, control: CGPoint(x: mid.x + dx / 2, y: mid.y + dy / 2))
-                path.addQuadCurve(to: CGPoint(x: base.x - dx, y: base.y - dy),
-                                  control: CGPoint(x: mid.x - dx / 2, y: mid.y - dy / 2))
-                context.fill(path, with: .color(color))
-            }
-
-            context.fill(Path(ellipseIn: CGRect(x: center.x - rx * 0.95, y: center.y - ry * 0.95,
-                                                width: rx * 1.9, height: ry * 1.9)),
-                         with: .color(.sage))
-            for i in 0..<230 {
-                let angle = (CGFloat(i) + noise(i, 1)) / 230 * 2 * .pi
-                hair(point(angle, 0.9), angle, size * (0.045 + 0.035 * noise(i, 2)), size * 0.028,
-                     (cos(angle) > 0 ? 1 : -1) * (0.3 + 0.8 * noise(i, 3)), .sage)
-            }
-            for i in 0..<260 {
-                let angle = noise(i, 4) * 2 * .pi
-                let spot = point(angle, noise(i, 5).squareRoot() * 0.9)
-                let lit = (spot.y - center.y) + (spot.x - center.x) * 0.5 < 0
-                hair(spot, angle, size * (0.04 + 0.02 * noise(i, 6)), size * 0.014,
-                     (noise(i, 7) - 0.5) * 1.6,
-                     lit ? Color.white.opacity(0.22) : Color.black.opacity(0.18))
+            // Blur then threshold melts overlapping parts into each other.
+            context.addFilter(.alphaThreshold(min: 0.5, color: .black))
+            context.addFilter(.blur(radius: size * 0.028))
+            context.drawLayer { layer in
+                func oval(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) {
+                    let rect = CGRect(x: canvas.width / 2 + size * (x - w / 2),
+                                      y: canvas.height / 2 + size * (y - h / 2),
+                                      width: size * w, height: size * h)
+                    layer.fill(Path(ellipseIn: rect), with: .color(.black))
+                }
+                func arm(_ side: CGFloat, _ degrees: Double, _ length: CGFloat) {
+                    let angle = degrees * .pi / 180
+                    for i in 0..<12 {
+                        let t = CGFloat(i) / 11
+                        let width = 0.17 * (1 - 0.12 * t)
+                        oval(side * (0.34 + CGFloat(sin(angle)) * length * t),
+                             0.08 + CGFloat(cos(angle)) * length * t, width, width)
+                    }
+                }
+                oval(0, 0.06, 0.84, 0.70)
+                oval(0, -0.07, 0.66, 0.66)
+                arm(-1, leftArm, stretchLeft ? 0.28 : 0.17)
+                arm(1, rightArm, stretchRight ? 0.28 : 0.17)
+                oval(-0.17, 0.38 - CGFloat(leftLift), 0.24, 0.18)
+                oval(0.17, 0.38 - CGFloat(rightLift), 0.24, 0.18)
             }
         }
-        .frame(width: size * 1.2, height: size * 1.2)
+        .frame(width: size * 1.4, height: size * 1.4)
     }
 }
 
-/// The Solace mascot. Its face follows the mood you pick.
+/// The Solace mascot. Its face, leaves and glow follow the mood you pick.
 struct BlobMascot: View {
     var mood: Mood? = nil
     var size: CGFloat = 140
     var eyesClosed = false
     // Arm angles in degrees from hanging down; positive raises the arm outwards.
-    var leftArm = 18.0
-    var rightArm = 18.0
+    var leftArm = 50.0
+    var rightArm = 50.0
     /// -1 or 1 lifts one foot while walking, 0 stands.
     var step = 0.0
     /// -1 or 1 stretches that arm to point, 0 neither.
     var pointingSide = 0.0
 
     @State private var blinking = false
-    @State private var floating = false
+    @State private var breathing = false
+    @State private var glance: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    private let ink = Color(red: 0.13, green: 0.19, blue: 0.16)
     private var closed: Bool { eyesClosed || blinking }
 
     var body: some View {
         ZStack {
-            // Leaf sprout, a nod to the app icon
-            Image(systemName: "leaf.fill")
-                .font(.system(size: size * 0.2))
-                .foregroundStyle(Color.sage)
-                .rotationEffect(.degrees(-35))
-                .offset(x: size * 0.06, y: -size * 0.46)
+            glow
+                .frame(width: size * 1.4, height: size * 1.4)
+                .mask { silhouette }
+                .blur(radius: size * 0.09)
+                .opacity(0.7)
 
-            foot(-1)
-            foot(1)
+            LinearGradient(colors: [Color(red: 0.70, green: 0.87, blue: 0.77),
+                                    Color(red: 0.34, green: 0.55, blue: 0.44)],
+                           startPoint: .top, endPoint: .bottom)
+                .frame(width: size * 1.4, height: size * 1.4)
+                .overlay {
+                    // Shine on the head and a pale tummy.
+                    Ellipse().fill(.white.opacity(0.6))
+                        .frame(width: size * 0.34, height: size * 0.22)
+                        .blur(radius: size * 0.06)
+                        .offset(x: -size * 0.13, y: -size * 0.22)
+                    Ellipse().fill(.white.opacity(0.4))
+                        .frame(width: size * 0.48, height: size * 0.32)
+                        .blur(radius: size * 0.06)
+                        .offset(y: size * 0.2)
+                }
+                .mask { silhouette }
 
-            FurBall(size: size)
-
-            arm(-1, angle: leftArm)
-            arm(1, angle: rightArm)
-
-            face.offset(y: size * 0.03)
+            leaves
+            face
         }
         .frame(width: size * 1.2, height: size * 1.15)
-        .offset(y: floating ? -size * 0.025 : size * 0.025)
+        .scaleEffect(x: breathing ? 1.02 : 1, y: breathing ? 0.975 : 1, anchor: .bottom)
         .onAppear {
             guard !reduceMotion else { return }
-            withAnimation(.easeInOut(duration: 2.4).repeatForever(autoreverses: true)) { floating = true }
+            withAnimation(.easeInOut(duration: 1.9).repeatForever(autoreverses: true)) { breathing = true }
         }
         .task {
             guard !reduceMotion else { return }
             while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(3.5))
+                try? await Task.sleep(for: .seconds(3.2))
                 blinking = true
-                try? await Task.sleep(for: .seconds(0.14))
+                try? await Task.sleep(for: .seconds(0.13))
                 blinking = false
+                // Now and then it looks around.
+                withAnimation(.easeInOut(duration: 0.3)) { glance = [-0.025, 0, 0, 0.025].randomElement()! }
             }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(mood.map { "Your blob, feeling \($0.title.lowercased())" } ?? "Your blob")
     }
 
-    private func arm(_ side: CGFloat, angle: Double) -> some View {
-        limb(width: size * 0.13, height: size * (pointingSide == Double(side) ? 0.4 : 0.25))
-            .rotationEffect(.degrees(-Double(side) * angle), anchor: .top)
-            .offset(x: side * size * 0.41, y: size * 0.14)
+    private var silhouette: Silhouette {
+        Silhouette(leftArm: leftArm, rightArm: rightArm,
+                   leftLift: step < 0 ? 0.07 : 0, rightLift: step > 0 ? 0.07 : 0,
+                   size: size, stretchLeft: pointingSide < 0, stretchRight: pointingSide > 0)
     }
 
-    private func foot(_ side: CGFloat) -> some View {
-        limb(width: size * 0.2, height: size * 0.17)
-            .offset(x: side * size * 0.17, y: size * 0.42 - (step == Double(side) ? size * 0.07 : 0))
+    private var glow: Color {
+        mood?.color ?? Color(red: 0.45, green: 0.80, blue: 0.60)
     }
 
-    private func limb(width: CGFloat, height: CGFloat) -> some View {
-        Capsule()
-            .fill(Color.sage)
-            // Darker edge so a limb still reads against the fur.
-            .overlay(Capsule().stroke(.black.opacity(0.22), lineWidth: size * 0.012))
-            .frame(width: width, height: height)
+    private var leaves: some View {
+        let droop = mood == .sad ? 40.0 : 0
+        return ZStack {
+            Image(systemName: "leaf.fill")
+                .font(.system(size: size * 0.18))
+                .foregroundStyle(Color.sage)
+                .rotationEffect(.degrees(droop - 10), anchor: .bottomLeading)
+                .offset(x: size * 0.07, y: -size * 0.47)
+            Image(systemName: "leaf.fill")
+                .font(.system(size: size * 0.12))
+                .foregroundStyle(Color(red: 0.48, green: 0.69, blue: 0.55))
+                .scaleEffect(x: -1)
+                .rotationEffect(.degrees(10 - droop), anchor: .bottomTrailing)
+                .offset(x: -size * 0.05, y: -size * 0.43)
+        }
     }
 
     private var face: some View {
-        VStack(spacing: size * 0.05) {
-            HStack(spacing: size * 0.2) {
-                eye
-                eye
+        ZStack {
+            ForEach([-1.0, 1.0], id: \.self) { side in
+                eye(side)
+                    .offset(x: size * 0.14 * side, y: -size * 0.02)
+                Ellipse()
+                    .fill(Color(red: 1.0, green: 0.52, blue: 0.58).opacity(0.7))
+                    .frame(width: size * 0.13, height: size * 0.075)
+                    .blur(radius: size * 0.014)
+                    .offset(x: size * 0.245 * side, y: size * 0.085)
+                if mood == .angry || mood == .anxious {
+                    Capsule().fill(ink)
+                        .frame(width: size * 0.1, height: size * 0.018)
+                        .rotationEffect(.degrees((mood == .angry ? -18 : 18) * side))
+                        .offset(x: size * 0.14 * side, y: -size * 0.13)
+                }
+            }
+            if mood == .sad {
+                Image(systemName: "drop.fill")
+                    .font(.system(size: size * 0.08))
+                    .foregroundStyle(Color(red: 0.45, green: 0.72, blue: 1))
+                    .offset(x: -size * 0.19, y: size * 0.09)
             }
             Mouth(curve: mouthCurve)
-                .stroke(Color(white: 0.1), style: StrokeStyle(lineWidth: size * 0.025, lineCap: .round))
-                .frame(width: size * 0.14, height: size * 0.07)
-        }
-        .overlay {
-            HStack(spacing: size * 0.38) {
-                cheek
-                cheek
-            }
+                .stroke(ink, style: StrokeStyle(lineWidth: size * 0.022, lineCap: .round))
+                .frame(width: size * 0.09, height: size * 0.055)
+                .offset(y: size * 0.09)
         }
     }
 
-    private var eye: some View {
-        ZStack {
-            if closed {
-                Mouth(curve: 0.6)
-                    .stroke(Color(white: 0.1), style: StrokeStyle(lineWidth: size * 0.025, lineCap: .round))
-                    .frame(width: size * 0.1, height: size * 0.04)
-            } else {
-                Circle().fill(Color(white: 0.1))
-                    .frame(width: size * 0.105, height: size * 0.105)
+    @ViewBuilder
+    private func eye(_ side: Double) -> some View {
+        if closed || mood == .happy {
+            // Sleeping eyes curve down, happy eyes curve up.
+            Mouth(curve: closed ? 0.7 : -0.9)
+                .stroke(ink, style: StrokeStyle(lineWidth: size * 0.025, lineCap: .round))
+                .frame(width: size * 0.11, height: size * 0.06)
+        } else {
+            let grow = mood == .excited ? 1.15 : 1.0
+            ZStack {
+                Ellipse().fill(ink)
+                    .frame(width: size * 0.115, height: size * 0.14)
                 Circle().fill(.white)
-                    .frame(width: size * 0.035, height: size * 0.035)
-                    .offset(x: size * 0.02, y: -size * 0.02)
+                    .frame(width: size * 0.05)
+                    .offset(x: size * 0.022, y: -size * 0.03)
+                Circle().fill(.white)
+                    .frame(width: size * 0.022)
+                    .offset(x: -size * 0.022, y: size * 0.035)
             }
+            .scaleEffect(grow)
+            .offset(x: size * glance)
         }
-        .frame(width: size * 0.12, height: size * 0.12)
-    }
-
-    private var cheek: some View {
-        Ellipse()
-            .fill(Color(red: 0.95, green: 0.62, blue: 0.60).opacity(0.55))
-            .frame(width: size * 0.09, height: size * 0.055)
     }
 
     /// 1 is a big smile, -1 is a frown.
     private var mouthCurve: CGFloat {
         switch mood {
-        case .happy, .excited: return 1
-        case .sad: return -0.6
-        case .angry: return -0.4
-        case .anxious: return -0.15
-        case .neutral: return 0.2
-        case nil: return 0.6
+        case .happy, .excited: return 1.2
+        case .sad: return -0.7
+        case .angry: return -0.5
+        case .anxious: return -0.2
+        case .neutral: return 0.4
+        case nil: return 0.8
         }
     }
 }

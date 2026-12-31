@@ -1,49 +1,152 @@
 import SwiftUI
+import Charts
 
-/// Three separate smartwatch-style rings.
-struct VitalRings: View {
+private struct VitalStyle {
+    let colors: [Color]
+    static let heart = VitalStyle(colors: [Color(red: 1.0, green: 0.18, blue: 0.33), Color(red: 1.0, green: 0.45, blue: 0.38)])
+    static let steps = VitalStyle(colors: [Color(red: 0.0, green: 0.48, blue: 1.0), Color(red: 0.25, green: 0.82, blue: 1.0)])
+    static let calories = VitalStyle(colors: [Color(red: 1.0, green: 0.62, blue: 0.0), Color(red: 1.0, green: 0.86, blue: 0.1)])
+}
+
+/// Heart, steps and calories as three rings inside one another.
+struct ConcentricRings: View {
     let vitals: Vitals
+    var width: CGFloat = 13
 
     var body: some View {
-        HStack(alignment: .top, spacing: 18) {
-            ring("Heart", "heart.fill", vitals.heart, goal: 180, unit: "bpm",
-                 colors: [Color(red: 1.0, green: 0.18, blue: 0.33), Color(red: 1.0, green: 0.45, blue: 0.38)])
-            ring("Steps", "figure.walk", vitals.steps, goal: Vitals.stepGoal, unit: "steps",
-                 colors: [Color(red: 0.0, green: 0.48, blue: 1.0), Color(red: 0.25, green: 0.82, blue: 1.0)])
-            ring("Calories", "flame.fill", vitals.calories, goal: Vitals.calorieGoal, unit: "kcal",
-                 colors: [Color(red: 1.0, green: 0.62, blue: 0.0), Color(red: 1.0, green: 0.86, blue: 0.1)])
+        GeometryReader { geo in
+            let side = min(geo.size.width, geo.size.height)
+            ZStack {
+                ring((vitals.heart ?? 0) / 180, .heart, side - width)
+                ring((vitals.steps ?? 0) / Vitals.stepGoal, .steps, side - width * 3.4)
+                ring((vitals.calories ?? 0) / Vitals.calorieGoal, .calories, side - width * 5.8)
+            }
+            .frame(width: geo.size.width, height: geo.size.height)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Heart \(number(vitals.heart)) beats per minute, \(number(vitals.steps)) steps, \(number(vitals.calories)) calories")
+    }
+
+    private func ring(_ value: Double, _ style: VitalStyle, _ diameter: CGFloat) -> some View {
+        let progress = min(value, 1)
+        return ZStack {
+            Circle().stroke(style.colors[0].opacity(0.17), lineWidth: width)
+            Circle()
+                .trim(from: 0, to: progress)
+                .stroke(AngularGradient(colors: style.colors, center: .center, startAngle: .zero,
+                                        endAngle: .degrees(360 * max(progress, 0.01))),
+                        style: StrokeStyle(lineWidth: width, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+                .shadow(color: style.colors[0].opacity(0.45), radius: 4)
+                .animation(.spring(response: 0.8), value: progress)
+        }
+        .frame(width: diameter, height: diameter)
+    }
+}
+
+private func number(_ value: Double?, _ digits: Int = 0) -> String {
+    value.map { $0.formatted(.number.precision(.fractionLength(digits))) } ?? "–"
+}
+
+/// Opens when the rings are tapped.
+struct VitalsDetail: View {
+    let vitals: Vitals
+    @Environment(\.dismiss) private var dismiss
+
+    /// Minutes and seconds per kilometre.
+    private var pace: String {
+        guard let speed = vitals.walkingSpeed, speed > 0 else { return "–" }
+        let seconds = Int(1000 / speed)
+        return String(format: "%d:%02d", seconds / 60, seconds % 60)
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                ConcentricRings(vitals: vitals, width: 22)
+                    .frame(height: 210)
+                    .listRowBackground(Color.clear)
+
+                Section("Heart") {
+                    row("Latest", number(vitals.heart), "bpm", .heart)
+                    row("Resting", number(vitals.restingHeart), "bpm", .heart)
+                    row("Range today", "\(number(vitals.heartMin)) to \(number(vitals.heartMax))", "bpm", .heart)
+                }
+                Section("Walking") {
+                    row("Steps", number(vitals.steps), "of \(number(Vitals.stepGoal))", .steps)
+                    row("Distance", number(vitals.distanceKm, 2), "km", .steps)
+                    row("Average pace", pace, "min/km", .steps)
+                    if !vitals.hourlySteps.isEmpty {
+                        Chart(Array(vitals.hourlySteps.enumerated()), id: \.offset) { hour, steps in
+                            BarMark(x: .value("Hour", hour), y: .value("Steps", steps))
+                        }
+                        .chartXScale(domain: 0...23)
+                        .foregroundStyle(VitalStyle.steps.colors[0])
+                        .frame(height: 120)
+                        .accessibilityLabel("Steps by hour")
+                    }
+                }
+                Section("Energy") {
+                    row("Active calories", number(vitals.calories), "kcal", .calories)
+                    row("Exercise", number(vitals.exerciseMinutes), "min", .calories)
+                }
+            }
+            .navigationTitle("Today")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { Button("Done") { dismiss() } }
         }
     }
 
-    private func ring(_ name: String, _ icon: String, _ value: Double?, goal: Double,
-                      unit: String, colors: [Color]) -> some View {
-        let progress = min((value ?? 0) / goal, 1)
-        let text = value.map { $0.formatted(.number.precision(.fractionLength(0))) } ?? "–"
+    private func row(_ title: String, _ value: String, _ unit: String, _ style: VitalStyle) -> some View {
+        HStack {
+            Circle().fill(style.colors[0]).frame(width: 9, height: 9)
+            Text(title)
+            Spacer()
+            Text(value).fontWeight(.semibold).monospacedDigit()
+            Text(unit).foregroundStyle(.secondary)
+        }
+    }
+}
 
-        return VStack(spacing: 10) {
-            ZStack {
-                Circle().stroke(colors[0].opacity(0.16), lineWidth: 9)
-                Circle()
-                    .trim(from: 0, to: progress)
-                    .stroke(AngularGradient(colors: colors, center: .center, startAngle: .zero,
-                                            endAngle: .degrees(360 * max(progress, 0.01))),
-                            style: StrokeStyle(lineWidth: 9, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-                    .shadow(color: colors[0].opacity(0.45), radius: 5)
-                    .animation(.spring(response: 0.8), value: progress)
-                Image(systemName: icon).font(.title3).foregroundStyle(colors[0])
+/// Last night, from Apple Health, or typed in when nothing recorded it.
+struct SleepCard: View {
+    let sleep: SleepSummary?
+    // "yyyy-MM-dd|hours"
+    @AppStorage("manualSleep") private var manual = ""
+
+    private var today: String { Date().formatted(.iso8601.year().month().day()) }
+
+    private var typed: Double? {
+        let parts = manual.split(separator: "|")
+        return parts.count == 2 && parts[0] == today ? Double(parts[1]) : nil
+    }
+
+    var body: some View {
+        let shown = sleep ?? typed.map { SleepSummary(hours: $0) }
+
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Label("Sleep", systemImage: "moon.zzz.fill").font(.headline)
+                    .foregroundStyle(.indigo)
+                Spacer()
+                Text(shown?.verdict ?? "No record").font(.footnote).foregroundStyle(.secondary)
             }
-            .frame(width: 66, height: 66)
-
-            VStack(spacing: 1) {
-                Text(text).font(.title3.weight(.semibold)).monospacedDigit()
-                Text(unit).font(.caption2).foregroundStyle(.secondary)
+            if let shown {
+                Text("\(Int(shown.hours))h \(Int(shown.hours * 60) % 60)m")
+                    .font(.title.weight(.semibold)).monospacedDigit()
+                ProgressView(value: min(shown.hours / SleepSummary.goal, 1)).tint(.indigo)
+                if let bed = shown.bedtime, let wake = shown.wake {
+                    Text("\(bed.formatted(date: .omitted, time: .shortened)) to \(wake.formatted(date: .omitted, time: .shortened))   Deep \(number(shown.deepHours, 1))h   REM \(number(shown.remHours, 1))h")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            if sleep == nil {
+                Stepper(typed == nil ? "How long did you sleep?" : "Adjust hours",
+                        value: Binding { typed ?? 7 } set: { manual = "\(today)|\($0)" },
+                        in: 0...16, step: 0.5)
+                    .font(.subheadline)
             }
         }
-        .padding(.vertical, 18)
-        .frame(maxWidth: .infinity)
-        .glass(RoundedRectangle(cornerRadius: 28, style: .continuous))
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(value == nil ? "\(name), no data" : "\(name), \(text) \(unit)")
+        .card()
     }
 }

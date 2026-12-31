@@ -11,6 +11,8 @@ struct SettingsView: View {
     @AppStorage("reminderTime") private var reminderTime = 72_000.0
     @EnvironmentObject private var store: JournalStore
     @State private var confirmDelete = false
+    @EnvironmentObject private var chat: ChatStore
+    @AppStorage("tourDone") private var tourDone = false
 
     private var reminderDate: Binding<Date> {
         Binding {
@@ -40,12 +42,16 @@ struct SettingsView: View {
                 Toggle("Haptics", isOn: $hapticsEnabled)
             }
 
+            Section {
+                Button("Show the tour again") { tourDone = false }
+            }
+
             Section("Privacy") {
                 Toggle("Lock with Face ID or passcode", isOn: $appLock)
                 ShareLink("Export journal", item: store.exportText)
                     .disabled(store.entries.isEmpty)
-                Button("Delete all entries", role: .destructive) { confirmDelete = true }
-                    .disabled(store.entries.isEmpty)
+                Button("Delete journal and chat", role: .destructive) { confirmDelete = true }
+                    .disabled(store.entries.isEmpty && chat.messages.isEmpty)
             }
 
             Section {
@@ -57,9 +63,12 @@ struct SettingsView: View {
             }
         }
         .navigationTitle("Settings")
-        .confirmationDialog("Delete all entries? This can't be undone.",
+        .confirmationDialog("Delete your journal and chat? This can't be undone.",
                             isPresented: $confirmDelete, titleVisibility: .visible) {
-            Button("Delete all", role: .destructive) { store.deleteAll() }
+            Button("Delete all", role: .destructive) {
+                store.deleteAll()
+                chat.clear()
+            }
         }
         .onChange(of: dailyReminder) { schedule() }
         .onChange(of: reminderTime) { schedule() }
@@ -88,5 +97,5 @@ struct SettingsView: View {
 }
 
 #Preview {
-    NavigationStack { SettingsView() }.environmentObject(JournalStore())
+    NavigationStack { SettingsView() }.environmentObject(JournalStore()).environmentObject(ChatStore())
 }

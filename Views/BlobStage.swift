@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The blob's home above the rings. It walks, reacts to taps and points down at what needs attention.
+/// The blob's corner beside the rings. It walks, reacts to taps and points at what needs attention.
 struct BlobStage: View {
     var mood: Mood?
     var attention: Attention?
@@ -29,19 +29,23 @@ struct BlobStage: View {
     @State private var arrived = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private let size: CGFloat = 112
+    private let size: CGFloat = 104
 
     var body: some View {
         GeometryReader { geo in
-            let reach = max(0, geo.size.width / 2 - size * 0.6)
+            let reach = max(0, geo.size.width / 2 - size * 0.55)
 
-            VStack(spacing: 4) {
+            VStack(spacing: 0) {
                 Text(bubble ?? " ")
-                    .font(.footnote.weight(.medium))
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 8)
-                    .glass(Capsule())
+                    .font(.caption.weight(.medium))
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .glass(RoundedRectangle(cornerRadius: 14, style: .continuous))
                     .opacity(bubble == nil ? 0 : 1)
+                    // Fixed height, so the blob does not jump when the text changes.
+                    .frame(height: 46, alignment: .bottom)
 
                 BlobMascot(mood: mood, size: size, eyesClosed: reaction == .giggle,
                            leftArm: arms.left, rightArm: arms.right, step: step,
@@ -57,9 +61,9 @@ struct BlobStage: View {
             }
             .frame(maxWidth: .infinity)
             // Restarts when the thing to point at changes.
-            .task(id: attention) { await roam(reach: reach, column: geo.size.width / 3) }
+            .task(id: attention) { await roam(reach: reach) }
         }
-        .frame(height: size * 1.15 + 44)
+        .frame(height: 176)
         .task(id: taps) {
             guard reaction != nil else { return }
             try? await Task.sleep(for: .seconds(1.8))
@@ -75,33 +79,20 @@ struct BlobStage: View {
     }
 
     private var arms: (left: Double, right: Double) {
-        if reaction == .wave { return (18, waving ? 150 : 115) }
-        if reaction == .jump { return (130, 130) }
-        guard pointing else { return (18, 18) }
-        // Point down and out, towards the ring beside the blob.
-        switch pointingSide {
-        case -1: return (58, 18)
-        case 1: return (18, 58)
-        // The mood card is straight below, so both hands present it.
-        default: return (45, 45)
+        if reaction == .wave { return (50, waving ? 160 : 120) }
+        if reaction == .jump { return (135, 135) }
+        guard pointing else { return (50, 50) }
+        // The rings are on the left; everything else is below.
+        switch attention {
+        case .heart, .steps, .calories: return (95, 50)
+        default: return (30, 30)
         }
     }
 
     private var pointingSide: Double {
         guard pointing else { return 0 }
         switch attention {
-        case .heart: return -1
-        case .steps, .calories: return 1
-        default: return 0
-        }
-    }
-
-    /// Where to stand so the stretched arm ends above the matching ring.
-    private func home(_ column: CGFloat) -> CGFloat {
-        switch attention {
-        case .heart: return -column + size * 0.65
-        case .steps: return -size * 0.65
-        case .calories: return column - size * 0.65
+        case .heart, .steps, .calories: return -1
         default: return 0
         }
     }
@@ -126,31 +117,24 @@ struct BlobStage: View {
         }
     }
 
-    private func roam(reach: CGFloat, column: CGFloat) async {
+    private func roam(reach: CGFloat) async {
         arrived = false
         guard !reduceMotion else {
-            x = home(column)
             arrived = true
             return
         }
-        // Stroll to one side, then settle where it has something to show.
-        await walk(to: -reach * 0.8)
-        await walk(to: reach * 0.8)
-        await walk(to: home(column))
-        withAnimation(.spring) { arrived = true }
-        // Keeps strolling, and comes back to whatever it was pointing at.
+        await walk(to: -reach)
         while !Task.isCancelled {
-            try? await Task.sleep(for: .seconds(7))
-            await walk(to: CGFloat.random(in: -reach...reach))
-            if attention != nil {
-                try? await Task.sleep(for: .seconds(0.6))
-                await walk(to: home(column))
-            }
+            await walk(to: reach)
+            await walk(to: 0)
+            withAnimation(.spring) { arrived = true }
+            try? await Task.sleep(for: .seconds(6))
+            await walk(to: -reach)
         }
     }
 
     private func walk(to target: CGFloat) async {
-        let steps = Int(abs(target - x) / 14)
+        let steps = Int(abs(target - x) / 8)
         guard steps > 0 else { return }
         let stride = (target - x) / CGFloat(steps)
         var foot = 1.0

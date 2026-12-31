@@ -8,6 +8,7 @@ struct SolaceApp: App {
     @AppStorage("appLock") private var appLock = false
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var store = JournalStore()
+    @StateObject private var chat = ChatStore()
     @State private var unlocked = false
 
     var body: some Scene {
@@ -22,6 +23,7 @@ struct SolaceApp: App {
                 }
             }
             .environmentObject(store)
+            .environmentObject(chat)
             .tint(.accentColor)
             .preferredColorScheme(selectedAppearance == 1 ? .light : selectedAppearance == 2 ? .dark : nil)
         }

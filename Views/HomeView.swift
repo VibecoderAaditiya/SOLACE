@@ -6,6 +6,7 @@ struct HomeView: View {
     // "yyyy-MM-dd|water,light": ticks reset when the day changes.
     @AppStorage("habitsDone") private var habitsDone = ""
     @State private var writing: Draft?
+    @State private var showingVitals = false
     @StateObject private var health = HealthStore()
     @AppStorage("healthConnected") private var healthConnected = false
     @Environment(\.scenePhase) private var scenePhase
@@ -22,10 +23,30 @@ struct HomeView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 24) {
-                    BlobStage(mood: store.todaysMood,
-                              attention: Attention.first(health.vitals, hasMood: store.todaysMood != nil,
-                                                         hour: Calendar.current.component(.hour, from: Date())))
-                    VitalRings(vitals: health.vitals)
+                    Text(greeting)
+                        .font(.largeTitle.bold())
+                        .frame(maxWidth: .infinity)
+
+                    HStack(spacing: 16) {
+                        Button {
+                            showingVitals = true
+                        } label: {
+                            ConcentricRings(vitals: health.vitals)
+                                .padding(16)
+                                .frame(height: 176)
+                                .frame(maxWidth: .infinity)
+                                .glass(RoundedRectangle(cornerRadius: 32, style: .continuous))
+                        }
+                        .buttonStyle(.plain)
+                        .tourTarget("rings")
+
+                        BlobStage(mood: store.todaysMood,
+                                  attention: Attention.first(health.vitals, hasMood: store.todaysMood != nil,
+                                                             hour: Calendar.current.component(.hour, from: Date())))
+                            .frame(maxWidth: .infinity)
+                            .tourTarget("blob")
+                    }
+
                     if health.available && !healthConnected {
                         Button("Connect Apple Health", systemImage: "heart.text.square") {
                             Task {
@@ -35,6 +56,7 @@ struct HomeView: View {
                         }
                         .buttonStyle(.bordered)
                     }
+                    SleepCard(sleep: health.vitals.sleep)
                     moodCard
                     promptCard
                     habitCard
@@ -48,10 +70,10 @@ struct HomeView: View {
             }
             .refreshable { await health.refresh() }
             .task(id: scenePhase) {
-                if healthConnected && scenePhase == .active { await health.refresh() }
+                if healthConnected && scenePhase == .active { await health.connect() }
             }
             .background(GlassBackground())
-            .navigationTitle(greeting)
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 NavigationLink {
                     SettingsView()
@@ -59,6 +81,7 @@ struct HomeView: View {
                     Image(systemName: "gearshape").accessibilityLabel("Settings")
                 }
             }
+            .sheet(isPresented: $showingVitals) { VitalsDetail(vitals: health.vitals) }
             .sheet(item: $writing) { EntryEditor(draft: $0) }
         }
     }

@@ -13,6 +13,9 @@ SOLACE blends daily reflection, guided breathing, and mood analytics into a peac
 - **Breathing and grounding**: 4-7-8, box and even breathing, 5-4-3-2-1 senses, press-and-hold.
 - **Sounds**: rain, ocean and singing bowl, generated in code.
 - **Vitals**: heart rate, steps and calorie rings from Apple Health (read only).
+- **Sleep**: last night from Apple Health, or typed in.
+- **Friend**: private chat with the blob, answered on the device (Apple Intelligence phones; simple replies otherwise).
+- **First-launch tour** led by the blob.
 - **Interactive blob**: walks, reacts to taps, points at what needs attention.
 - **Extras**: daily rituals, reminder, Face ID lock, helpline link, and a furry blob mascot.
 
