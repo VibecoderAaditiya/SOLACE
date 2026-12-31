@@ -10,7 +10,7 @@ struct BlobStage: View {
 
         var line: String {
             switch self {
-            case .wave: return "Hi there!"
+            case .wave: return "Hi, it's \(UserDefaults.standard.string(forKey: "blobName") ?? "me")!"
             case .jump: return "Boing!"
             case .spin: return "Wheee!"
             case .giggle: return "That tickles!"

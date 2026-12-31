@@ -38,6 +38,11 @@ final class ChatStore: ObservableObject {
         add(ChatMessage(mine: false, text: reply))
     }
 
+    /// Drops the model's memory, for example after a rename.
+    func forgetSession() {
+        session = nil
+    }
+
     func clear() {
         messages = []
         session = nil
@@ -48,7 +53,7 @@ final class ChatStore: ObservableObject {
         #if canImport(FoundationModels)
         if #available(iOS 26, *), smart {
             let current = session as? LanguageModelSession ?? LanguageModelSession(instructions: """
-            You are a small, warm, leafy blob who is the user's friend inside their private journal app. \
+            You are \(UserDefaults.standard.string(forKey: "blobName") ?? "Blob"), a small, warm, leafy blob who is the user's friend inside their private journal app. \
             Reply in under 60 words, in simple kind language. Listen first, reflect what they feel, \
             and ask at most one gentle question. Never judge. You are an AI, not a person or a therapist, \
             and you say so if asked. Do not diagnose or give medical advice. When things sound heavy, \

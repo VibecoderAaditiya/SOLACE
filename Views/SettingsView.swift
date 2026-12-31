@@ -11,6 +11,7 @@ struct SettingsView: View {
     @AppStorage("reminderTime") private var reminderTime = 72_000.0
     @EnvironmentObject private var store: JournalStore
     @State private var confirmDelete = false
+    @AppStorage("blobName") private var blobName = "Blob"
     @EnvironmentObject private var chat: ChatStore
     @AppStorage("tourDone") private var tourDone = false
 
@@ -25,6 +26,13 @@ struct SettingsView: View {
 
     var body: some View {
         List {
+            Section("Your friend") {
+                LabeledContent("Name") {
+                    TextField("Blob", text: $blobName.max(16))
+                        .multilineTextAlignment(.trailing)
+                }
+            }
+
             Section("Appearance") {
                 Picker("Theme", selection: $selectedAppearance) {
                     Text("System").tag(0)
@@ -72,6 +80,11 @@ struct SettingsView: View {
         }
         .onChange(of: dailyReminder) { schedule() }
         .onChange(of: reminderTime) { schedule() }
+        .onChange(of: blobName) { chat.forgetSession() }
+        // An empty name would send the app back to the naming screen.
+        .onDisappear {
+            if blobName.trimmingCharacters(in: .whitespaces).isEmpty { blobName = "Blob" }
+        }
     }
 
     private func schedule() {
@@ -98,4 +111,10 @@ struct SettingsView: View {
 
 #Preview {
     NavigationStack { SettingsView() }.environmentObject(JournalStore()).environmentObject(ChatStore())
+}
+
+private extension Binding where Value == String {
+    func max(_ length: Int) -> Binding<String> {
+        Binding(get: { wrappedValue }, set: { wrappedValue = String($0.prefix(length)) })
+    }
 }

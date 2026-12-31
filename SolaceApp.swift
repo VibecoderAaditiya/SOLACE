@@ -10,6 +10,8 @@ struct SolaceApp: App {
     @StateObject private var store = JournalStore()
     @StateObject private var chat = ChatStore()
     @State private var unlocked = false
+    @AppStorage("blobName") private var blobName = ""
+    @State private var named = UserDefaults.standard.string(forKey: "blobName")?.isEmpty == false
 
     var body: some Scene {
         WindowGroup {
@@ -18,6 +20,8 @@ struct SolaceApp: App {
                     WelcomeView(hasLaunched: $hasLaunched)
                 } else if appLock && !unlocked {
                     LockView(unlock: unlock)
+                } else if !named && blobName.isEmpty {
+                    NameView().onDisappear { named = true }
                 } else {
                     MainTabView().privacyCover()
                 }

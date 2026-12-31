@@ -22,9 +22,10 @@ struct TourView: View {
     @AppStorage("tourDone") private var tourDone = false
     @ObservedObject private var targets = TourFrames.shared
     @State private var index = 0
+    @AppStorage("blobName") private var blobName = "Blob"
 
     private let stops: [(target: String, tab: Int, title: String, text: String)] = [
-        ("blob", 0, "Hi, I'm your blob!", "I live here. Tap me to play. I'll point out anything that needs care."),
+        ("blob", 0, "Hello!", "I live here. Tap me to play. I'll point out anything that needs care."),
         ("rings", 0, "Your rings", "Heart, steps and calories in one place. Tap them for the details."),
         ("tab1", 1, "Journal", "Your private diary. Write, tag and search your days."),
         ("tab2", 2, "Friend", "Talk to me when you don't feel like telling anyone else."),
@@ -51,7 +52,7 @@ struct TourView: View {
                     .frame(width: hole.width, height: hole.height)
                     .position(x: hole.midX, y: hole.midY)
 
-                card(stop.title, stop.text)
+                card(index == 0 ? "Hi, I'm \(blobName)!" : stop.title, stop.text)
                     // Keep the card away from what is lit.
                     .position(x: geo.size.width / 2,
                               y: hole.midY > geo.size.height / 2 ? geo.size.height * 0.33 : geo.size.height * 0.66)

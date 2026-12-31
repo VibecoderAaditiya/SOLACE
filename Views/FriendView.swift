@@ -4,6 +4,7 @@ struct FriendView: View {
     @EnvironmentObject private var store: JournalStore
     @EnvironmentObject private var chat: ChatStore
     @State private var draft = ""
+    @AppStorage("blobName") private var blobName = "Blob"
 
     var body: some View {
         NavigationStack {
@@ -28,7 +29,7 @@ struct FriendView: View {
                 }
 
                 HStack(spacing: 10) {
-                    TextField("Tell your blob…", text: $draft, axis: .vertical)
+                    TextField("Tell \(blobName)…", text: $draft, axis: .vertical)
                         .lineLimit(1...4)
                         .padding(.horizontal, 16)
                         .padding(.vertical, 10)
@@ -41,7 +42,7 @@ struct FriendView: View {
                 .padding(12)
             }
             .background(GlassBackground())
-            .navigationTitle("Friend")
+            .navigationTitle(blobName)
             .navigationBarTitleDisplayMode(.inline)
         }
     }
