@@ -42,4 +42,12 @@ final class SOLACETests: XCTestCase {
         XCTAssertTrue(Friend.soundsLikeCrisis("Some days I want to die"))
         XCTAssertFalse(Friend.soundsLikeCrisis("This exam is killing me"))
     }
+
+    func testEveryTrickStartsAndEndsAtRest() {
+        for trick in Trick.allCases {
+            XCTAssertEqual(Pose.of(trick, 0), Pose())
+            XCTAssertEqual(Pose.of(trick, 1), Pose())
+            XCTAssertNotEqual(Pose.of(trick, 0.4), Pose())
+        }
+    }
 }

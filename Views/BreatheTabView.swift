@@ -36,6 +36,10 @@ struct BreatheTabView: View {
     var body: some View {
         NavigationStack {
             List {
+                Buddy(line: "Breathe with me? Tap here.") { active = BreathingPattern.all[0] }
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets())
+
                 Section {
                     Picker("Length", selection: $minutes) {
                         ForEach([1, 3, 5, 10], id: \.self) { Text("\($0) min").tag($0) }

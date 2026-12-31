@@ -26,6 +26,11 @@ struct JournalTabView: View {
     var body: some View {
         NavigationStack {
             List {
+                if !store.entries.isEmpty && search.isEmpty {
+                    Buddy(line: "What happened today? Tap and tell me.", mood: store.todaysMood) { editing = Draft() }
+                        .listRowBackground(Color.clear)
+                        .listRowInsets(EdgeInsets())
+                }
                 ForEach(shown) { entry in
                     Button {
                         editing = Draft(entry: entry, mood: entry.mood)

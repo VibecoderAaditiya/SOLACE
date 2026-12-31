@@ -3,6 +3,7 @@ import Charts
 
 struct InsightsTabView: View {
     @EnvironmentObject private var store: JournalStore
+    @State private var writing: Draft?
 
     private var recent: [JournalEntry] {
         let start = Calendar.current.date(byAdding: .day, value: -30, to: Date())!
@@ -22,6 +23,8 @@ struct InsightsTabView: View {
                         }
                         .padding(.top, 80)
                     } else {
+                        Buddy(line: store.streak() > 1 ? "\(store.streak()) days in a row! Add a note?" : "Tell me about today and watch this grow.",
+                              mood: store.todaysMood) { writing = Draft(mood: store.todaysMood) }
                         stats
                         week
                         moods
@@ -31,6 +34,7 @@ struct InsightsTabView: View {
             }
             .background(GlassBackground())
             .navigationTitle("Insights")
+            .sheet(item: $writing) { EntryEditor(draft: $0) }
         }
     }
 

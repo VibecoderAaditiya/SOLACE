@@ -12,12 +12,16 @@ private struct VitalStyle {
 struct ConcentricRings: View {
     let vitals: Vitals
     var width: CGFloat = 13
+    /// Bumps the outer ring, as if something tapped it.
+    var knocked = false
 
     var body: some View {
         GeometryReader { geo in
             let side = min(geo.size.width, geo.size.height)
             ZStack {
                 ring((vitals.heart ?? 0) / 180, .heart, side - width)
+                    .scaleEffect(knocked ? 1.045 : 1)
+                    .animation(.spring(response: 0.2, dampingFraction: 0.35), value: knocked)
                 ring((vitals.steps ?? 0) / Vitals.stepGoal, .steps, side - width * 3.4)
                 ring((vitals.calories ?? 0) / Vitals.calorieGoal, .calories, side - width * 5.8)
             }
@@ -63,8 +67,7 @@ struct VitalsDetail: View {
     var body: some View {
         NavigationStack {
             List {
-                ConcentricRings(vitals: vitals, width: 22)
-                    .frame(height: 210)
+                RingsCompanion(vitals: vitals)
                     .listRowBackground(Color.clear)
 
                 Section("Heart") {

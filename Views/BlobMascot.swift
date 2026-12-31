@@ -65,6 +65,8 @@ struct BlobMascot: View {
     var step = 0.0
     /// -1 or 1 stretches that arm to point, 0 neither.
     var pointingSide = 0.0
+    /// Where the eyes are turned, -1...1 on each axis. Zero looks at the user.
+    var look = CGSize.zero
 
     @State private var blinking = false
     @State private var breathing = false
@@ -101,6 +103,8 @@ struct BlobMascot: View {
 
             leaves
             face
+                .offset(x: size * 0.035 * look.width, y: size * 0.045 * look.height)
+                .animation(.easeInOut(duration: 0.35), value: look)
         }
         .frame(width: size * 1.2, height: size * 1.15)
         .scaleEffect(x: breathing ? 1.02 : 1, y: breathing ? 0.975 : 1, anchor: .bottom)
@@ -200,7 +204,7 @@ struct BlobMascot: View {
                     .offset(x: -size * 0.022, y: size * 0.035)
             }
             .scaleEffect(grow)
-            .offset(x: size * glance)
+            .offset(x: size * (glance + 0.02 * look.width), y: size * 0.02 * look.height)
         }
     }
 

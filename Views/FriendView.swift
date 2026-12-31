@@ -12,7 +12,10 @@ struct FriendView: View {
                 ScrollViewReader { proxy in
                     ScrollView {
                         VStack(spacing: 10) {
-                            BlobMascot(mood: store.todaysMood, size: 90)
+                            Buddy(line: draft.isEmpty ? "Tell me one thing about today?" : "I'm reading…",
+                                  mood: store.todaysMood, watching: !draft.isEmpty) {
+                                if draft.isEmpty { draft = "Today I " }
+                            }
                             Text("Say anything. It stays on this iPhone.\n\(chat.smart ? "I'm an AI, not a person." : "On this iPhone I can only give simple replies.")")
                                 .font(.caption)
                                 .multilineTextAlignment(.center)
