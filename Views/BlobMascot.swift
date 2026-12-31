@@ -58,6 +58,13 @@ struct BlobMascot: View {
     var mood: Mood? = nil
     var size: CGFloat = 140
     var eyesClosed = false
+    // Arm angles in degrees from hanging down; positive raises the arm outwards.
+    var leftArm = 18.0
+    var rightArm = 18.0
+    /// -1 or 1 lifts one foot while walking, 0 stands.
+    var step = 0.0
+    /// -1 or 1 stretches that arm to point, 0 neither.
+    var pointingSide = 0.0
 
     @State private var blinking = false
     @State private var floating = false
@@ -74,11 +81,17 @@ struct BlobMascot: View {
                 .rotationEffect(.degrees(-35))
                 .offset(x: size * 0.06, y: -size * 0.46)
 
+            foot(-1)
+            foot(1)
+
             FurBall(size: size)
+
+            arm(-1, angle: leftArm)
+            arm(1, angle: rightArm)
 
             face.offset(y: size * 0.03)
         }
-        .frame(width: size * 1.05, height: size * 1.1)
+        .frame(width: size * 1.2, height: size * 1.15)
         .offset(y: floating ? -size * 0.025 : size * 0.025)
         .onAppear {
             guard !reduceMotion else { return }
@@ -95,6 +108,25 @@ struct BlobMascot: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(mood.map { "Your blob, feeling \($0.title.lowercased())" } ?? "Your blob")
+    }
+
+    private func arm(_ side: CGFloat, angle: Double) -> some View {
+        limb(width: size * 0.13, height: size * (pointingSide == Double(side) ? 0.4 : 0.25))
+            .rotationEffect(.degrees(-Double(side) * angle), anchor: .top)
+            .offset(x: side * size * 0.41, y: size * 0.14)
+    }
+
+    private func foot(_ side: CGFloat) -> some View {
+        limb(width: size * 0.2, height: size * 0.17)
+            .offset(x: side * size * 0.17, y: size * 0.42 - (step == Double(side) ? size * 0.07 : 0))
+    }
+
+    private func limb(width: CGFloat, height: CGFloat) -> some View {
+        Capsule()
+            .fill(Color.sage)
+            // Darker edge so a limb still reads against the fur.
+            .overlay(Capsule().stroke(.black.opacity(0.22), lineWidth: size * 0.012))
+            .frame(width: width, height: height)
     }
 
     private var face: some View {

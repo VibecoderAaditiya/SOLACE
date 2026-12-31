@@ -6,6 +6,9 @@ struct HomeView: View {
     // "yyyy-MM-dd|water,light": ticks reset when the day changes.
     @AppStorage("habitsDone") private var habitsDone = ""
     @State private var writing: Draft?
+    @StateObject private var health = HealthStore()
+    @AppStorage("healthConnected") private var healthConnected = false
+    @Environment(\.scenePhase) private var scenePhase
 
     private let habits = [
         (id: "light", title: "Get morning light", icon: "sun.max"),
@@ -18,8 +21,20 @@ struct HomeView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 16) {
-                    BlobMascot(mood: store.todaysMood)
+                VStack(spacing: 24) {
+                    BlobStage(mood: store.todaysMood,
+                              attention: Attention.first(health.vitals, hasMood: store.todaysMood != nil,
+                                                         hour: Calendar.current.component(.hour, from: Date())))
+                    VitalRings(vitals: health.vitals)
+                    if health.available && !healthConnected {
+                        Button("Connect Apple Health", systemImage: "heart.text.square") {
+                            Task {
+                                await health.connect()
+                                healthConnected = true
+                            }
+                        }
+                        .buttonStyle(.bordered)
+                    }
                     moodCard
                     promptCard
                     habitCard
@@ -29,9 +44,13 @@ struct HomeView: View {
                         .multilineTextAlignment(.center)
                         .padding()
                 }
-                .padding(16)
+                .padding(20)
             }
-            .background(Color(uiColor: .systemGroupedBackground))
+            .refreshable { await health.refresh() }
+            .task(id: scenePhase) {
+                if healthConnected && scenePhase == .active { await health.refresh() }
+            }
+            .background(GlassBackground())
             .navigationTitle(greeting)
             .toolbar {
                 NavigationLink {

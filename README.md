@@ -12,6 +12,8 @@ SOLACE blends daily reflection, guided breathing, and mood analytics into a peac
 - **Mood check-in**: one tap a day, with streak and 30-day mood charts.
 - **Breathing and grounding**: 4-7-8, box and even breathing, 5-4-3-2-1 senses, press-and-hold.
 - **Sounds**: rain, ocean and singing bowl, generated in code.
+- **Vitals**: heart rate, steps and calorie rings from Apple Health (read only).
+- **Interactive blob**: walks, reacts to taps, points at what needs attention.
 - **Extras**: daily rituals, reminder, Face ID lock, helpline link, and a furry blob mascot.
 
 ---

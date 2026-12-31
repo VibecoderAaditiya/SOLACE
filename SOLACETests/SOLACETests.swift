@@ -22,4 +22,12 @@ final class SOLACETests: XCTestCase {
         XCTAssertEqual(store.entries.count, 2)
         XCTAssertEqual(store.streak(today: now), 2)
     }
+
+    func testBlobPointsAtTheRightThing() {
+        let quiet = Vitals(restingHeart: 60, steps: 1000, calories: 50)
+        XCTAssertEqual(Attention.first(quiet, hasMood: true, hour: 16), .steps)
+        XCTAssertNil(Attention.first(quiet, hasMood: true, hour: 9))
+        XCTAssertEqual(Attention.first(Vitals(), hasMood: false, hour: 20), .mood)
+        XCTAssertEqual(Attention.first(Vitals(restingHeart: 110), hasMood: true, hour: 9), .heart)
+    }
 }

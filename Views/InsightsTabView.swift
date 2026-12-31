@@ -29,7 +29,7 @@ struct InsightsTabView: View {
                 }
                 .padding(16)
             }
-            .background(Color(uiColor: .systemGroupedBackground))
+            .background(GlassBackground())
             .navigationTitle("Insights")
         }
     }

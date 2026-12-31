@@ -19,11 +19,34 @@ extension Mood {
 }
 
 extension View {
-    /// The one card style in the app: flat, grouped-background, continuous corners.
+    /// Liquid Glass on iOS 26, frosted material before that.
+    @ViewBuilder
+    func glass(_ shape: some Shape) -> some View {
+        if #available(iOS 26, *) {
+            glassEffect(.regular, in: shape)
+        } else {
+            background(.ultraThinMaterial, in: shape)
+                .overlay(shape.stroke(.white.opacity(0.35), lineWidth: 1))
+        }
+    }
+
+    /// The one card style in the app.
     func card() -> some View {
         frame(maxWidth: .infinity, alignment: .leading)
-            .padding(16)
-            .background(Color(uiColor: .secondarySystemGroupedBackground),
-                        in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .padding(20)
+            .glass(RoundedRectangle(cornerRadius: 28, style: .continuous))
+    }
+}
+
+/// Soft colour behind the glass; glass over a flat grey looks like plain grey.
+struct GlassBackground: View {
+    var body: some View {
+        ZStack {
+            Color(uiColor: .systemGroupedBackground)
+            Circle().fill(Color.sage.opacity(0.28)).frame(width: 340).blur(radius: 90).offset(x: -140, y: -260)
+            Circle().fill(.blue.opacity(0.14)).frame(width: 300).blur(radius: 90).offset(x: 160, y: -40)
+            Circle().fill(.orange.opacity(0.12)).frame(width: 300).blur(radius: 90).offset(x: -100, y: 300)
+        }
+        .ignoresSafeArea()
     }
 }
