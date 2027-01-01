@@ -9,6 +9,7 @@ struct HomeView: View {
     @State private var showingVitals = false
     @StateObject private var health = HealthStore()
     @AppStorage("healthConnected") private var healthConnected = false
+    @AppStorage("tourDone") private var tourDone = false
     @Environment(\.scenePhase) private var scenePhase
 
     private let habits = [
@@ -49,10 +50,7 @@ struct HomeView: View {
 
                     if health.available && !healthConnected {
                         Button("Connect Apple Health", systemImage: "heart.text.square") {
-                            Task {
-                                await health.connect()
-                                healthConnected = true
-                            }
+                            Task { healthConnected = await health.connect() }
                         }
                         .buttonStyle(.bordered)
                     }
@@ -71,6 +69,10 @@ struct HomeView: View {
             .refreshable { await health.refresh() }
             .task(id: scenePhase) {
                 if healthConnected && scenePhase == .active { await health.connect() }
+            }
+            // Ask by itself once the tour is over, so the sheet does not cover it.
+            .task(id: tourDone) {
+                if tourDone && !healthConnected && health.available { healthConnected = await health.connect() }
             }
             .background(GlassBackground())
             .navigationBarTitleDisplayMode(.inline)

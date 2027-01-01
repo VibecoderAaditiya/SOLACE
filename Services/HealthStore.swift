@@ -15,13 +15,16 @@ final class HealthStore: ObservableObject {
     var available: Bool { HKHealthStore.isHealthDataAvailable() }
 
     /// iOS only shows the permission sheet for types it has not asked about.
-    func connect() async {
-        guard available else { return }
+    @discardableResult
+    func connect() async -> Bool {
+        guard available else { return false }
         do {
             try await store.requestAuthorization(toShare: [], read: types)
             await refresh()
+            return true
         } catch {
             print("Health access failed: \(error)")
+            return false
         }
     }
 
