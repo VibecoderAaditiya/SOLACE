@@ -30,6 +30,8 @@ struct BlobStage: View {
                     // Fixed height, so the blob does not jump when the text changes.
                     .frame(height: 46, alignment: .bottom)
                     .animation(.easeInOut(duration: 0.3), value: bubble)
+                    // Stays readable when the blob jumps up behind it.
+                    .zIndex(1)
 
                 LivelyBlob(actor: actor, mood: mood, size: size, leftArm: arms.left, rightArm: arms.right,
                            pointingSide: pointingSide)

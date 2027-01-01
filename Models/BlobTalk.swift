@@ -23,7 +23,7 @@ struct BlobTalk {
                             idle: ["We can be quiet together.", "Some days are heavy.", "A sip of water, maybe?"],
                             tricks: [.sigh, .peek, .wave])
         case .angry:
-            return BlobTalk(hello: "Grr! I'm angry with you!",
+            return BlobTalk(hello: "Grr! I'm angry too!",
                             taps: ["Hey! Do not touch!", "Hmph. Not now.", "Poke me again. I dare you.", "Okay... that helped a bit."],
                             idle: ["Who upset us?", "Stomp stomp stomp.", "Breathe it out with me?"],
                             tricks: [.shake, .jump, .shake, .sigh])
