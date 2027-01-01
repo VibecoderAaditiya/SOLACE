@@ -5,30 +5,9 @@ struct BlobStage: View {
     var mood: Mood?
     var attention: Attention?
 
-    private enum Reaction: CaseIterable {
-        case wave, jump, spin, giggle
-
-        var trick: Trick {
-            switch self {
-            case .wave: return .wave
-            case .jump: return .jump
-            case .spin: return .spin
-            case .giggle: return .giggle
-            }
-        }
-
-        var line: String {
-            switch self {
-            case .wave: return "Hi, it's \(UserDefaults.standard.string(forKey: "blobName") ?? "me")!"
-            case .jump: return "Boing!"
-            case .spin: return "Wheee!"
-            case .giggle: return "That tickles!"
-            }
-        }
-    }
-
     @StateObject private var actor = BlobActor()
-    @State private var reaction: Reaction?
+    @State private var said: String?
+    @State private var saidCount = 0
     @State private var taps = 0
     @State private var arrived = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -55,7 +34,7 @@ struct BlobStage: View {
                 LivelyBlob(actor: actor, mood: mood, size: size, leftArm: arms.left, rightArm: arms.right,
                            pointingSide: pointingSide)
                     .onTapGesture { react() }
-                    .onLongPressGesture { react(.giggle) }
+                    .onLongPressGesture { react() }
                     .accessibilityAddTraits(.isButton)
                     .accessibilityHint("Tap to play")
                     .accessibilityAction { react() }
@@ -65,18 +44,33 @@ struct BlobStage: View {
             .task(id: attention) { await roam(reach: reach) }
         }
         .frame(height: 176)
-        .task(id: taps) {
-            guard reaction != nil else { return }
-            try? await Task.sleep(for: .seconds(1.9))
+        // The bubble clears itself a little after the last thing said.
+        .task(id: saidCount) {
+            try? await Task.sleep(for: .seconds(2.4))
             guard !Task.isCancelled else { return }
-            reaction = nil
+            said = nil
+        }
+        .onChange(of: mood) {
+            guard mood != nil else { return }
+            say(BlobTalk.of(mood).hello, BlobTalk.of(mood).tricks[0])
+        }
+        // Chats and moves on its own now and then.
+        .task(id: mood) {
+            var i = 0
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(6))
+                guard !Task.isCancelled, said == nil, !pointing else { continue }
+                let talk = BlobTalk.of(mood)
+                say(talk.idle[i % talk.idle.count], talk.tricks[(i + 1) % talk.tricks.count])
+                i += 1
+            }
         }
     }
 
-    private var pointing: Bool { arrived && attention != nil && reaction == nil && actor.walk == nil }
+    private var pointing: Bool { arrived && attention != nil && said == nil && actor.walk == nil }
 
     private var bubble: String? {
-        reaction?.line ?? (pointing ? attention?.message : nil)
+        said ?? (pointing ? attention?.message : nil)
     }
 
     private var arms: (left: Double, right: Double) {
@@ -96,12 +90,17 @@ struct BlobStage: View {
         }
     }
 
-    private func react(_ chosen: Reaction? = nil) {
+    private func react() {
         SolaceHaptics.light()
-        let next = chosen ?? Reaction.allCases[taps % Reaction.allCases.count]
+        let talk = BlobTalk.of(mood)
+        say(talk.taps[taps % talk.taps.count], talk.tricks[taps % talk.tricks.count])
         taps += 1
-        reaction = next
-        if !reduceMotion { actor.perform(next.trick) }
+    }
+
+    private func say(_ line: String, _ trick: Trick) {
+        said = line
+        saidCount += 1
+        if !reduceMotion { actor.perform(trick) }
     }
 
     private func roam(reach: CGFloat) async {

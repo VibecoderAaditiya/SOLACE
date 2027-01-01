@@ -2,7 +2,7 @@ import Foundation
 
 /// A move the blob can perform. Each is a pure function of time, so it plays at the screen's frame rate.
 enum Trick: CaseIterable {
-    case wave, jump, spin, giggle, knock, peek
+    case wave, jump, spin, giggle, knock, peek, dance, shake, stretch, sigh
 
     var duration: Double {
         switch self {
@@ -12,6 +12,10 @@ enum Trick: CaseIterable {
         case .giggle: return 1.2
         case .knock: return 1.2
         case .peek: return 2.0
+        case .dance: return 2.2
+        case .shake: return 1.0
+        case .stretch: return 1.8
+        case .sigh: return 2.2
         }
     }
 }
@@ -72,6 +76,26 @@ struct Pose: Equatable {
         case .peek:
             squash(&pose, 0.11 * fade)
             pose.tilt = 7 * fade * sin(t * .pi * 2)
+        case .dance:
+            let beat = sin(t * .pi * 4)
+            pose.tilt = fade * 13 * beat
+            pose.lift = -fade * 14 * abs(beat)
+            pose.leftArm = fade * (45 + 45 * beat)
+            pose.rightArm = fade * (45 - 45 * beat)
+        case .shake:
+            pose.tilt = fade * 8 * sin(t * .pi * 13)
+            pose.leftArm = fade * 35
+            pose.rightArm = fade * 35
+            squash(&pose, fade * 0.07)
+        case .stretch:
+            squash(&pose, -0.16 * fade)
+            pose.leftArm = fade * 110
+            pose.rightArm = fade * 110
+        case .sigh:
+            squash(&pose, fade * 0.13)
+            pose.tilt = fade * -6
+            pose.leftArm = fade * -35
+            pose.rightArm = fade * -35
         }
         return pose
     }

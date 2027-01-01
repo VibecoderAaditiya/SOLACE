@@ -50,4 +50,11 @@ final class SOLACETests: XCTestCase {
             XCTAssertNotEqual(Pose.of(trick, 0.4), Pose())
         }
     }
+
+    func testBlobHasSomethingToSayForEveryMood() {
+        for mood in Mood.allCases.map(Optional.some) + [nil] {
+            let talk = BlobTalk.of(mood)
+            XCTAssertFalse(talk.taps.isEmpty || talk.idle.isEmpty || talk.tricks.isEmpty)
+        }
+    }
 }
