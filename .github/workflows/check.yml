@@ -1,0 +1,18 @@
+name: check
+on:
+  push:
+    branches: [tmp-typecheck]
+jobs:
+  check:
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - shell: bash
+        run: |
+          xcrun -sdk iphonesimulator swiftc -typecheck -swift-version 5 -module-name SOLACE -target arm64-apple-ios18.0-simulator $(git ls-files '*.swift' | grep -v Tests)
+          plutil -lint PrivacyInfo.xcprivacy
+          P=/tmp/pkg; mkdir -p $P/Sources/SOLACE $P/Tests/SOLACETests
+          cp Models/*.swift $P/Sources/SOLACE/; cp SOLACETests/*.swift $P/Tests/SOLACETests/
+          printf '// swift-tools-version:5.10\nimport PackageDescription\nlet package = Package(name: "SOLACE", platforms: [.macOS(.v14)], targets: [.target(name: "SOLACE"), .testTarget(name: "SOLACETests", dependencies: ["SOLACE"])])\n' > $P/Package.swift
+          cd $P && swift test 2>&1 | tail -20
