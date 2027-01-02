@@ -11,6 +11,14 @@ final class SOLACETests: XCTestCase {
         XCTAssertEqual(JournalStore(url: url).entries.map(\.text), ["hello"])
     }
 
+    func testJournalStaysOutOfBackups() throws {
+        let store = JournalStore(url: url)
+        store.save(JournalEntry(text: "one"))
+        store.save(JournalEntry(text: "two"))
+        let values = try URL(fileURLWithPath: url.path).resourceValues(forKeys: [.isExcludedFromBackupKey])
+        XCTAssertEqual(values.isExcludedFromBackup, true)
+    }
+
     func testStreakAndOneCheckInPerDay() {
         let store = JournalStore(url: url)
         let now = Date()

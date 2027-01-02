@@ -66,10 +66,11 @@ struct SettingsView: View {
                     .disabled(store.entries.isEmpty)
                 Button("Delete journal and chat", role: .destructive) { confirmDelete = true }
                     .disabled(store.entries.isEmpty && chat.messages.isEmpty)
+                NavigationLink("Privacy policy") { PrivacyView() }
             } header: {
                 Text("Privacy")
             } footer: {
-                Text("Your journal and chat are saved on this device and can be part of your iPhone backup. Solace reads Apple Health only to show it to you. Nothing is sent to us.")
+                Text("Your journal and chat are saved only on this device and are left out of backups, so export before changing phones. Solace reads Apple Health only to show it to you. Nothing is sent to us.")
             }
 
             Section {

@@ -16,6 +16,7 @@ final class ChatStore: ObservableObject {
 
     init() {
         if let data = try? Data(contentsOf: url) {
+            url.excludeFromBackup()
             do {
                 messages = try JSONDecoder().decode([ChatMessage].self, from: data)
             } catch {
@@ -92,6 +93,7 @@ final class ChatStore: ObservableObject {
     private func save() {
         do {
             try JSONEncoder().encode(messages).write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+            url.excludeFromBackup()
         } catch {
             print("Could not save chat: \(error)")
         }

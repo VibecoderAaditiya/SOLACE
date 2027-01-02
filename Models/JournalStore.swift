@@ -9,6 +9,7 @@ final class JournalStore: ObservableObject {
     init(url: URL = URL.documentsDirectory.appending(path: "journal.json")) {
         self.url = url
         guard let data = try? Data(contentsOf: url) else { return }
+        url.excludeFromBackup()
         do {
             entries = try JSONDecoder().decode([JournalEntry].self, from: data)
         } catch {
@@ -72,8 +73,19 @@ final class JournalStore: ObservableObject {
     private func persist() {
         do {
             try JSONEncoder().encode(entries).write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+            url.excludeFromBackup()
         } catch {
             print("Could not save journal: \(error)")
         }
+    }
+}
+
+extension URL {
+    /// Keeps private files out of iCloud and computer backups. An atomic write resets this, so call it after each one.
+    func excludeFromBackup() {
+        var url = self
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try? url.setResourceValues(values)
     }
 }
