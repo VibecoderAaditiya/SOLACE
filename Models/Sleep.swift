@@ -9,6 +9,12 @@ struct SleepSummary: Equatable {
 
     static let goal = 8.0
 
+    /// Hours typed by hand, stored as "yyyy-MM-dd|hours". Only today's count.
+    static func typed(_ stored: String, on date: Date = Date()) -> Double? {
+        let parts = stored.split(separator: "|")
+        return parts.count == 2 && parts[0] == date.formatted(.iso8601.year().month().day()) ? Double(parts[1]) : nil
+    }
+
     var verdict: String {
         switch hours {
         case 7...: return "Well rested"

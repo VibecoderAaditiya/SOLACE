@@ -11,10 +11,18 @@ final class ChatStore: ObservableObject {
     private let url = URL.documentsDirectory.appending(path: "chat.json")
     // Holds a LanguageModelSession; typed loosely because it only exists on iOS 26.
     private var session: Any?
+    // Bumped by clear(), so a reply still on its way does not come back into an erased chat.
+    private var erased = 0
 
     init() {
         if let data = try? Data(contentsOf: url) {
-            messages = (try? JSONDecoder().decode([ChatMessage].self, from: data)) ?? []
+            do {
+                messages = try JSONDecoder().decode([ChatMessage].self, from: data)
+            } catch {
+                // Keep the unreadable file so the next save cannot overwrite it.
+                let backup = url.appendingPathExtension("corrupt-\(Int(Date().timeIntervalSince1970))")
+                try? FileManager.default.moveItem(at: url, to: backup)
+            }
         }
     }
 
@@ -33,8 +41,10 @@ final class ChatStore: ObservableObject {
             return
         }
         thinking = true
+        let before = erased
         let reply = await answer(text, notes: notes)
         thinking = false
+        guard before == erased else { return }
         add(ChatMessage(mine: false, text: reply))
     }
 
@@ -46,6 +56,7 @@ final class ChatStore: ObservableObject {
     func clear() {
         messages = []
         session = nil
+        erased += 1
         save()
     }
 

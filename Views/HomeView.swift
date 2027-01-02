@@ -10,6 +10,7 @@ struct HomeView: View {
     @StateObject private var health = HealthStore()
     @AppStorage("healthConnected") private var healthConnected = false
     @AppStorage("tourDone") private var tourDone = false
+    @AppStorage("manualSleep") private var manualSleep = ""
     @Environment(\.scenePhase) private var scenePhase
 
     private let habits = [
@@ -22,9 +23,11 @@ struct HomeView: View {
 
     var body: some View {
         NavigationStack {
+            ScrollViewReader { scroll in
             ScrollView {
                 VStack(spacing: 24) {
                     Text(greeting)
+                        .id("top")
                         .font(.largeTitle.bold())
                         .frame(maxWidth: .infinity)
 
@@ -42,7 +45,7 @@ struct HomeView: View {
                         .tourTarget("rings")
 
                         BlobStage(mood: store.todaysMood,
-                                  attention: Attention.first(health.vitals, hasMood: store.todaysMood != nil,
+                                  attention: Attention.first(vitalsWithTypedSleep, hasMood: store.todaysMood != nil,
                                                              hour: Calendar.current.component(.hour, from: Date())))
                             .frame(maxWidth: .infinity)
                             .tourTarget("blob")
@@ -66,6 +69,8 @@ struct HomeView: View {
                 }
                 .padding(20)
             }
+            // The tour lights up things near the top.
+            .onChange(of: tourDone) { if !tourDone { scroll.scrollTo("top", anchor: .bottom) } }
             .refreshable { await health.refresh() }
             .task(id: scenePhase) {
                 if healthConnected && scenePhase == .active { await health.connect() }
@@ -85,7 +90,15 @@ struct HomeView: View {
             }
             .sheet(isPresented: $showingVitals) { VitalsDetail(vitals: health.vitals) }
             .sheet(item: $writing) { EntryEditor(draft: $0) }
+            }
         }
+    }
+
+    // A night typed by hand counts too, when Health has none.
+    private var vitalsWithTypedSleep: Vitals {
+        var vitals = health.vitals
+        vitals.sleep = vitals.sleep ?? SleepSummary.typed(manualSleep).map { SleepSummary(hours: $0) }
+        return vitals
     }
 
     private var moodCard: some View {

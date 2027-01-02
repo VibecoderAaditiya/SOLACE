@@ -23,7 +23,7 @@ struct Prompt {
     
     // MARK: - Quote of the day – a small static list.
     static let quotes = [
-        "Simplicity is the ultimate sophistication. – Leonardo da Vinci",
+        "One small thing at a time is enough.",
         "Quiet the mind, and the soul will speak. – Ma Jaya Sati",
         "Peace begins with a smile. – Mother Teresa",
         "The present moment is a gift – cherish it.",

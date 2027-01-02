@@ -64,6 +64,7 @@ final class JournalStore: ObservableObject {
     var exportText: String {
         entries.map { entry in
             "\(entry.date.formatted(date: .long, time: .shortened))  \(entry.mood?.title ?? "")\n\(entry.text)"
+                + (entry.tags.isEmpty ? "" : "\n" + entry.tags.map { "#\($0)" }.joined(separator: " "))
         }
         .joined(separator: "\n\n")
     }

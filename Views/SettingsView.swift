@@ -11,6 +11,8 @@ struct SettingsView: View {
     @AppStorage("reminderTime") private var reminderTime = 72_000.0
     @EnvironmentObject private var store: JournalStore
     @State private var confirmDelete = false
+    @State private var notificationsBlocked = false
+    @Environment(\.dismiss) private var dismiss
     @AppStorage("blobName") private var blobName = "Blob"
     @EnvironmentObject private var chat: ChatStore
     @AppStorage("tourDone") private var tourDone = false
@@ -51,7 +53,11 @@ struct SettingsView: View {
             }
 
             Section {
-                Button("Show the tour again") { tourDone = false }
+                // Leave Settings first: the tour points at the Today screen.
+                Button("Show the tour again") {
+                    dismiss()
+                    tourDone = false
+                }
             }
 
             Section("Privacy") {
@@ -78,6 +84,11 @@ struct SettingsView: View {
                 chat.clear()
             }
         }
+        .alert("Notifications are off", isPresented: $notificationsBlocked) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Allow them for Solace in the iPhone Settings app, then turn the reminder on again.")
+        }
         .onChange(of: dailyReminder) { schedule() }
         .onChange(of: reminderTime) { schedule() }
         .onChange(of: blobName) { chat.forgetSession() }
@@ -93,7 +104,10 @@ struct SettingsView: View {
         guard dailyReminder else { return }
         center.requestAuthorization(options: [.alert, .sound]) { granted, _ in
             guard granted else {
-                DispatchQueue.main.async { dailyReminder = false }
+                DispatchQueue.main.async {
+                    dailyReminder = false
+                    notificationsBlocked = true
+                }
                 return
             }
             let content = UNMutableNotificationContent()

@@ -57,4 +57,27 @@ final class SOLACETests: XCTestCase {
             XCTAssertFalse(talk.taps.isEmpty || talk.idle.isEmpty || talk.tricks.isEmpty)
         }
     }
+
+    func testSimpleReplyReadsWholeWords() {
+        XCTAssertEqual(Friend.simpleReply(to: "whatever"), "I'm listening. Tell me a little more?")
+        XCTAssertEqual(Friend.simpleReply(to: "I'm not feeling good"), "I'm listening. Tell me a little more?")
+        XCTAssertTrue(Friend.simpleReply(to: "so stressed").contains("a lot to carry"))
+        XCTAssertTrue(Friend.simpleReply(to: "today was great").contains("leaves wiggle"))
+        XCTAssertTrue(Friend.soundsLikeCrisis("I don\u{2019}t want to live"))
+    }
+
+    func testTypedSleepCountsOnlyToday() {
+        let now = Date()
+        let today = now.formatted(.iso8601.year().month().day())
+        XCTAssertEqual(SleepSummary.typed("\(today)|4.5", on: now), 4.5)
+        XCTAssertNil(SleepSummary.typed("2000-01-01|4.5", on: now))
+    }
+
+    func testDeletingEverythingStaysDeleted() {
+        let store = JournalStore(url: url)
+        store.save(JournalEntry(text: "a", tags: ["peace"]))
+        XCTAssertTrue(store.exportText.contains("#peace"))
+        store.deleteAll()
+        XCTAssertTrue(JournalStore(url: url).entries.isEmpty)
+    }
 }

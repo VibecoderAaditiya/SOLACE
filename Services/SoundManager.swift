@@ -20,6 +20,14 @@ final class AmbientSoundManager: ObservableObject {
 
     @Published private(set) var currentTrack: AmbientTrack?
     private var engine: AVAudioEngine?
+    private var interruption: NSObjectProtocol?
+
+    private init() {
+        // A call or alarm stops the engine; the stop button must not stay lit.
+        interruption = NotificationCenter.default.addObserver(
+            forName: AVAudioSession.interruptionNotification, object: nil, queue: .main
+        ) { [weak self] _ in self?.stop() }
+    }
 
     func toggle(_ track: AmbientTrack) {
         let wasPlaying = currentTrack == track

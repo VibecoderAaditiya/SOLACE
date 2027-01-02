@@ -97,6 +97,7 @@ struct VitalsDetail: View {
             .navigationTitle("Today")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { Button("Done") { dismiss() } }
+            .privacyCover()
         }
     }
 
@@ -119,10 +120,7 @@ struct SleepCard: View {
 
     private var today: String { Date().formatted(.iso8601.year().month().day()) }
 
-    private var typed: Double? {
-        let parts = manual.split(separator: "|")
-        return parts.count == 2 && parts[0] == today ? Double(parts[1]) : nil
-    }
+    private var typed: Double? { SleepSummary.typed(manual) }
 
     var body: some View {
         let shown = sleep ?? typed.map { SleepSummary(hours: $0) }

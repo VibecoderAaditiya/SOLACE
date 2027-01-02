@@ -57,7 +57,7 @@ struct BlobStage: View {
             say(BlobTalk.of(mood).hello, BlobTalk.of(mood).tricks[0])
         }
         // Chats and moves on its own now and then.
-        .task(id: mood) {
+        .task(id: "\(String(describing: mood)) \(String(describing: attention))") {
             var i = 0
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(6))
