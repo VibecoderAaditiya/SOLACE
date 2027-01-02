@@ -25,10 +25,12 @@ struct SplashView: View {
                         let reach: Double = i % 2 == 0 ? 150 : 115
                         Circle()
                             .fill(bubbles[i % bubbles.count])
-                            .frame(width: i % 2 == 0 ? 16 : 10)
+                            .frame(width: i % 2 == 0 ? 20 : 13)
+                            // Stays solid for most of the flight, then fades.
+                            .opacity(burst ? 0 : 1)
+                            .animation(.easeIn(duration: 0.9), value: burst)
                             .offset(x: burst ? cos(angle) * reach : 0, y: burst ? sin(angle) * reach : 0)
                             .scaleEffect(burst ? 1 : 0.2)
-                            .opacity(burst ? 0 : 1)
                             .opacity(titled ? 1 : 0)
                     }
                     LivelyBlob(actor: actor, size: 150)

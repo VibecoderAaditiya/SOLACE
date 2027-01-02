@@ -16,7 +16,7 @@ struct FriendView: View {
                                   mood: store.todaysMood, watching: !draft.isEmpty) {
                                 if draft.isEmpty { draft = "Today I " }
                             }
-                            Text("Say anything. It stays on this iPhone.\n\(chat.smart ? "I'm an AI, not a person." : "On this iPhone I can only give simple replies.")")
+                            Text("Say anything. Nothing is sent to us.\n\(chat.smart ? "I'm an AI, not a person." : "On this iPhone I can only give simple replies.")")
                                 .font(.caption)
                                 .multilineTextAlignment(.center)
                                 .foregroundStyle(.secondary)

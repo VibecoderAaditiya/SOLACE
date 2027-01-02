@@ -60,12 +60,16 @@ struct SettingsView: View {
                 }
             }
 
-            Section("Privacy") {
+            Section {
                 Toggle("Lock with Face ID or passcode", isOn: $appLock)
                 ShareLink("Export journal", item: store.exportText)
                     .disabled(store.entries.isEmpty)
                 Button("Delete journal and chat", role: .destructive) { confirmDelete = true }
                     .disabled(store.entries.isEmpty && chat.messages.isEmpty)
+            } header: {
+                Text("Privacy")
+            } footer: {
+                Text("Your journal and chat are saved on this device and can be part of your iPhone backup. Solace reads Apple Health only to show it to you. Nothing is sent to us.")
             }
 
             Section {
